@@ -1712,6 +1712,8 @@ const healthTextMs: Record<string, { title: string; detail: string }> = {
     { title: 'Kawalan parasit', detail: 'NexGard Combo spot-on disapu semula di rumah, dibelah ke kulit di pangkal tengkorak. Pelindung kutu, sengkenit dan hama telinga bulan ini, mengikut jadual.' },
   'NexGard Combo spot-on reapplied at home, parted onto the skin at the base of the skull. Her flea, tick and ear-mite guard, back on track after running a little late.':
     { title: 'Kawalan parasit', detail: 'NexGard Combo spot-on disapu semula di rumah, dibelah ke kulit di pangkal tengkorak. Pelindung kutu, sengkenit dan hama telinganya, kembali seperti biasa selepas lewat sedikit.' },
+  'NexGard Combo spot-on reapplied at home, parted onto the skin at the base of the skull. Her flea, tick and ear-mite guard, right on schedule.':
+    { title: 'Kawalan parasit', detail: 'NexGard Combo spot-on disapu semula di rumah, dibelah ke kulit di pangkal tengkorak. Pelindung kutu, sengkenit dan hama telinganya, tepat pada jadual.' },
   'The 3-monthly dewormer, given at home a little ahead of schedule alongside the parasite spot-on. A pill, smuggled inside something tasty.':
     { title: 'Nyahcacing', detail: 'Ubat cacing 3 bulan, diberi di rumah lebih awal sedikit daripada jadual bersama spot-on parasit. Sebiji pil, diselitkan di dalam sesuatu yang sedap.' },
   "During her stay she doubled as a test patient for the clinic's new laser (photobiomodulation) therapy machine: a few sessions to nudge the stubborn wound along, goggles on and looking very professional.":
@@ -1794,6 +1796,8 @@ const healthTextZh: Record<string, { title: string; detail: string }> = {
     { title: '寄生虫防治', detail: 'NexGard Combo 滴剂在家重新使用，拨开毛发滴在颅骨底部的皮肤上。本月的跳蚤、蜱虫和耳螨防护，按时完成。' },
   'NexGard Combo spot-on reapplied at home, parted onto the skin at the base of the skull. Her flea, tick and ear-mite guard, back on track after running a little late.':
     { title: '寄生虫防治', detail: 'NexGard Combo 滴剂在家重新使用，拨开毛发滴在颅骨底部的皮肤上。她的跳蚤、蜱虫和耳螨防护，稍微迟了一点后重回正轨。' },
+  'NexGard Combo spot-on reapplied at home, parted onto the skin at the base of the skull. Her flea, tick and ear-mite guard, right on schedule.':
+    { title: '寄生虫防治', detail: 'NexGard Combo 滴剂在家重新使用，拨开毛发滴在颅骨底部的皮肤上。她的跳蚤、蜱虫和耳螨防护，准时完成。' },
   'The 3-monthly dewormer, given at home a little ahead of schedule alongside the parasite spot-on. A pill, smuggled inside something tasty.':
     { title: '已驱虫', detail: '三个月一次的驱虫药，在家比预定时间稍早一点、与体外驱虫滴剂一同给药。一粒药丸，藏在美味里悄悄喂下。' },
   "During her stay she doubled as a test patient for the clinic's new laser (photobiomodulation) therapy machine: a few sessions to nudge the stubborn wound along, goggles on and looking very professional.":
@@ -1875,6 +1879,8 @@ const healthTextFa: Record<string, { title: string; detail: string }> = {
     { title: 'کنترل انگل', detail: 'قطره‌ی موضعی NexGard Combo دوباره در خانه استفاده شد، جدا و مالیده روی پوستِ پایه‌ی جمجمه. محافظِ این‌ماهِ کک، کنه و جربِ گوش، سرِ موعد.' },
   'NexGard Combo spot-on reapplied at home, parted onto the skin at the base of the skull. Her flea, tick and ear-mite guard, back on track after running a little late.':
     { title: 'کنترل انگل', detail: 'قطره‌ی موضعی NexGard Combo دوباره در خانه استفاده شد، جدا و مالیده روی پوستِ پایه‌ی جمجمه. محافظِ کک، کنه و جربِ گوشش، بعد از کمی تأخیر دوباره سرِ جا.' },
+  'NexGard Combo spot-on reapplied at home, parted onto the skin at the base of the skull. Her flea, tick and ear-mite guard, right on schedule.':
+    { title: 'کنترل انگل', detail: 'قطره‌ی موضعی NexGard Combo دوباره در خانه استفاده شد، جدا و مالیده روی پوستِ پایه‌ی جمجمه. محافظِ کک، کنه و جربِ گوشش، دقیقاً طبق برنامه.' },
   'The 3-monthly dewormer, given at home a little ahead of schedule alongside the parasite spot-on. A pill, smuggled inside something tasty.':
     { title: 'کرم‌زدایی شد', detail: 'کرم‌زدای سه‌ماهه، در خانه کمی زودتر از موعد و همراه با قطره‌ی ضدانگل داده شد. یک قرص، پنهان‌شده در چیزی خوشمزه.' },
   "During her stay she doubled as a test patient for the clinic's new laser (photobiomodulation) therapy machine: a few sessions to nudge the stubborn wound along, goggles on and looking very professional.":
