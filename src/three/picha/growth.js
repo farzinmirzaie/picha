@@ -5,28 +5,29 @@ import * as S from './sculpt.js';
 const { ss, mix, clamp, BONES, ID } = S;
 export const K = 10,
   C = { fur: 1.5 }; // snug tape still sits on ~1.5 cm of flattened coat in total
-const zT = -1.55,
+const zT = -1.55 - S.XT,
   zN = 0.9,
   jh = BONES[ID.head].b;
 export const G = { B: 1, L: 1, T: 1, H: 1, chest: 1, belly: 1, neck: 1, f: 1 };
 export function warp(x, y, z, fo, o, hw, out) {
   const X = Math.abs(x),
+    q = S.zi(z),
     sg = x < 0 ? -1 : 1,
     lo = ss(0.5, 1, y), // down at the paws all of it is leg, right to the inner side
     lw =
       ss(1.75, 1.15, y) *
       ss(0.06 * lo, 0.08 + 0.12 * lo, X) *
-      Math.max(ss(0.42, 0.62, z), ss(-0.42, -0.62, z)),
+      Math.max(ss(0.42, 0.62, q), ss(-0.42, -0.62, q)),
     fr = z > 0.1;
   const lx = fr ? 0.33 : 0.38,
-    lz = fr ? 0.9 : -1.1;
+    lz = fr ? 0.9 : -1.1 - S.XT;
   let s =
-    z > 0.3
+    q > 0.3
       ? G.chest
-      : z > -0.35
-        ? mix(G.belly, G.chest, ss(-0.35, 0.3, z))
-        : mix(G.f, G.belly, ss(-1.2, -0.35, z));
-  const fade = ss(1.75, 0.65, z + (y - 2.2) * 0.6) * ss(-1.8, -1.4, z);
+      : q > -0.35
+        ? mix(G.belly, G.chest, ss(-0.35, 0.3, q))
+        : mix(G.f, G.belly, ss(-1.2, -0.35, q));
+  const fade = ss(1.75, 0.65, z + (y - 2.2) * 0.6) * ss(-1.8, -1.4, q);
   s = (s - 1) * fade;
   let a = x + s * mix(x, lx * sg, lw),
     b = y + s * (y - 2.35) * (1 - lw),
@@ -90,7 +91,7 @@ export class Tape {
     for (let i = 0; i < P.length; i += 3) {
       const [x, y, z] = [P[i], P[i + 1], P[i + 2]];
       if (Math.abs(z - 0.24) < 0.03 && y > 1.2) this.set.chest.push(i);
-      if (Math.abs(z + 0.33) < 0.03 && y > 1.2) this.set.belly.push(i);
+      if (Math.abs(S.zi(z) + 0.33) < 0.03 && y > 1.2) this.set.belly.push(i);
       if (Math.abs((y - NC[1]) * NN[1] + (z - NC[2]) * NN[2]) < 0.03 && z > 0.7 && y > 2)
         this.set.neck.push(i);
     }
@@ -125,7 +126,7 @@ export class Tape {
   }
 } // 1 unit^3 = 1 litre, and a cat is close to 1 kg per litre
 export const BASE = { back: 34, leg: 19, tail: 24, head: 10 };
-const HEAD0 = 8.85,
+const HEAD0 = 8.3,
   LEG0 = 22;
 // m: only the readings that exist. Everything missing is estimated from what is known.
 export function solve(m, tape, fo, hw, dst) {

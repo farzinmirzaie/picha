@@ -46,7 +46,7 @@ export function dHead(x, y, z) {
 }
 
 // The trunk is a tube, so extra back length goes between the ribs and the thighs. "o" coords are the anatomist's sketch, base coords the real cat.
-export const XT = 0,
+export const XT = 0.25,
   Z0 = 0.35,
   Z1 = -0.45;
 export const zb = (z) => (z >= Z0 ? z : z <= Z1 ? z - XT : Z0 + ((z - Z0) * (Z0 - Z1 + XT)) / (Z0 - Z1));
@@ -107,7 +107,7 @@ const toes = (X, y, z, cx, cz) => {
     [0.043, 0.16],
     [0.121, 0.09],
   ])
-    d = smin(d, ell(X, y, z, cx + ox, 0.101, cz + oz, 0.056, 0.093, 0.1), 0.035);
+    d = smin(d, ell(X, y, z, cx + ox, 0.09, cz + oz, 0.056, 0.082, 0.1), 0.035);
   return d;
 };
 const PART = {
@@ -119,7 +119,7 @@ const PART = {
   chest: (x, y, z) =>
     smin(
       ell(x, y, z, 0, 1.885, 0.5, 0.46, 0.655, 0.56),
-      cone(x, y, z, 0, 2.1, 1.16, 0.42, 0, 1.7, 1.03, 0.43),
+      cone(x, y, z, 0, 2.1, 1.12, 0.39, 0, 1.72, 0.98, 0.38),
       0.3,
     ),
   // the throat runs down into the breast in one full line, so no hollow opens under the jaw
@@ -138,13 +138,13 @@ const PART = {
   head: (x, y, z) => dHead(x - HO[0], y - HO[1], z - HO[2]),
   scap: (X, y, z) =>
     smin(
-      cone(X, y, z, 0.235, 2.455, 0.7, 0.105, 0.34, 1.86, 1.0, 0.19),
+      cone(X, y, z, 0.225, 2.455, 0.7, 0.105, 0.325, 1.86, 1.0, 0.175),
       cone(X, y, z, 0.3, 2.12, 0.66, 0.17, 0.37, 1.52, 0.66, 0.15),
       0.12,
     ),
   hum: (X, y, z) =>
     smin(
-      cone(X, y, z, 0.325, 1.78, 0.98, 0.185, 0.36, 1.26, 0.79, 0.138),
+      cone(X, y, z, 0.315, 1.78, 0.98, 0.17, 0.35, 1.26, 0.79, 0.132),
       ell(X, y, z, 0.37, 1.29, 0.63, 0.075, 0.09, 0.075),
       0.12,
     ),
@@ -154,13 +154,18 @@ const PART = {
       cone(X, y, z, 0.34, 0.8, 0.81, 0.114, 0.33, 0.45, 0.84, 0.1),
       0.1,
     ),
-  carp: (X, y, z) => cone(X, y, z, 0.33, 0.42, 0.84, 0.118, 0.33, 0.17, 0.92, 0.13),
-  fpaw: (X, y, z) => smin(ell(X, y, z, 0.33, 0.157, 1.0, 0.18, 0.138, 0.2), toes(X, y, z, 0.33, 1.02), 0.07),
-  fem: (X, y, z) => cone(X, y, z, 0.27, 1.86, -1.08, 0.38, 0.38, 1.34, -0.82, 0.25),
-  tib: (X, y, z) => cone(X, y, z, 0.4, 1.26, -0.84, 0.225, 0.36, 0.66, -1.35, 0.145),
-  hock: (X, y, z) => cone(X, y, z, 0.36, 0.62, -1.37, 0.128, 0.36, 0.18, -1.22, 0.125),
+  carp: (X, y, z) => cone(X, y, z, 0.33, 0.42, 0.84, 0.112, 0.33, 0.17, 0.92, 0.118),
+  fpaw: (X, y, z) => smin(ell(X, y, z, 0.33, 0.142, 1.0, 0.175, 0.122, 0.2), toes(X, y, z, 0.33, 1.02), 0.07),
+  fem: (X, y, z) =>
+    smin(
+      cone(X, y, z, 0.27, 1.86, -1.08, 0.38, 0.345, 1.36, -0.88, 0.21),
+      cone(X, y, z, 0.3, 1.68, -1.3, 0.22, 0.35, 1.2, -1.12, 0.14),
+      0.2,
+    ),
+  tib: (X, y, z) => cone(X, y, z, 0.35, 1.26, -0.89, 0.185, 0.355, 0.66, -1.35, 0.138),
+  hock: (X, y, z) => cone(X, y, z, 0.36, 0.62, -1.37, 0.122, 0.36, 0.18, -1.22, 0.115),
   hpaw: (X, y, z) =>
-    smin(ell(X, y, z, 0.36, 0.152, -1.12, 0.172, 0.134, 0.21), toes(X, y, z, 0.36, -1.09), 0.07),
+    smin(ell(X, y, z, 0.36, 0.138, -1.12, 0.168, 0.12, 0.21), toes(X, y, z, 0.36, -1.09), 0.07),
 };
 export function dPart(i, x, y, z) {
   const n = BONES[i].n;
@@ -202,7 +207,7 @@ export function sdf(x, y, z) {
     l = smin(l, PART.rad(X, y, z), 0.1);
     l = smin(l, PART.carp(X, y, z), 0.05);
     l = smin(l, PART.fpaw(X, y, z), 0.08);
-    d = smin(d, l, y > 1.3 ? mix(0.16, 0.45, Math.min(1, (y - 1.3) / 0.4)) : 0.16);
+    d = smin(d, l, mix(0.16, 0.45, clamp((y - 1.05) / 0.6)));
   }
   if (z < 0.15) {
     let l = smin(PART.fem(X, y, z), PART.tib(X, y, z), 0.34);

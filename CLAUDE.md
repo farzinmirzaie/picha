@@ -313,6 +313,8 @@ the client writes via the PIN-gated `save_push_subscription` /
   edited by hand; change shape through `sculpt.js` / `growth.js` instead.
   `parts.json` lists `[name, system]` by part id; the order must match the ids
   in the files.
+- **Head size is an estimate** (`HEAD0` in growth.js, 8.3 cm, fitted to her
+  photos); everything else follows the measured numbers.
 - **Her size is live**: the page passes the latest weight + measurements from
   the ledgers to `measure()`, so logging them resizes her on the next build.
 - **Coat is pure white, no collar** (owner's call: yellow in her photos was

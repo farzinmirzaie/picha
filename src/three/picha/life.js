@@ -9,7 +9,7 @@ export const PD = {
   la: 1,
   hy: 0,
   hr: 0,
-  ey: 1,
+  ey: 0.92,
   ro: 0,
   jw: 0,
   er: 0,
@@ -942,7 +942,7 @@ export class Life {
           P.sh -= 0.05 * k;
           P.sp = [P.sp[0] - 0.05 * k, P.sp[1] - 0.07 * k, P.sp[2] - 0.04 * k];
           P.jw = pulse(a.t, 0.9, 1.6, 2.0, 2.6) * 0.8;
-          P.ey = 1 - k;
+          P.ey = Math.min(P.ey, 1 - k);
           P.hp -= 0.25 * k;
           P.er += 0.5 * k;
           P.la *= 1 - k;
