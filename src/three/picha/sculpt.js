@@ -107,7 +107,7 @@ const toes = (X, y, z, cx, cz) => {
     [0.043, 0.16],
     [0.121, 0.09],
   ])
-    d = Math.min(d, ell(X, y, z, cx + ox, 0.088, cz + oz, 0.046, 0.09, 0.098));
+    d = smin(d, ell(X, y, z, cx + ox, 0.101, cz + oz, 0.056, 0.093, 0.1), 0.035);
   return d;
 };
 const PART = {
@@ -117,19 +117,34 @@ const PART = {
   sp2: (x, y, z) => ell(x, y, z, 0, 2.03, -0.05, 0.49, 0.485, 0.42),
   dr: (x, y, z) => ell(x, y, z, 0, 1.92, 0.18, 0.49, 0.61, 0.4),
   chest: (x, y, z) =>
-    smin(ell(x, y, z, 0, 1.885, 0.5, 0.46, 0.655, 0.56), ell(x, y, z, 0, 1.91, 0.96, 0.4, 0.49, 0.43), 0.2),
-  nk1: (x, y, z) => cone(x, y, z, 0, 2.31, 0.92, 0.43, 0, 2.66, 1.22, 0.385),
-  nk2: (x, y, z) => cone(x, y, z, 0, 2.66, 1.22, 0.385, 0, 2.98, 1.52, 0.36),
+    smin(
+      ell(x, y, z, 0, 1.885, 0.5, 0.46, 0.655, 0.56),
+      cone(x, y, z, 0, 2.1, 1.16, 0.42, 0, 1.7, 1.03, 0.43),
+      0.3,
+    ),
+  // the throat runs down into the breast in one full line, so no hollow opens under the jaw
+  nk1: (x, y, z) =>
+    smin(
+      cone(x, y, z, 0, 2.31, 0.92, 0.42, 0, 2.66, 1.22, 0.32),
+      cone(x, y, z, 0, 2.48, 1.4, 0.24, 0, 2.05, 1.2, 0.38),
+      0.25,
+    ),
+  nk2: (x, y, z) =>
+    smin(
+      cone(x, y, z, 0, 2.66, 1.22, 0.32, 0, 2.98, 1.52, 0.33),
+      cone(x, y, z, 0, 2.78, 1.56, 0.22, 0, 2.5, 1.4, 0.24),
+      0.15,
+    ),
   head: (x, y, z) => dHead(x - HO[0], y - HO[1], z - HO[2]),
   scap: (X, y, z) =>
     smin(
-      cone(X, y, z, 0.235, 2.455, 0.7, 0.105, 0.36, 1.86, 1.06, 0.2),
+      cone(X, y, z, 0.235, 2.455, 0.7, 0.105, 0.34, 1.86, 1.0, 0.19),
       cone(X, y, z, 0.3, 2.12, 0.66, 0.17, 0.37, 1.52, 0.66, 0.15),
       0.12,
     ),
   hum: (X, y, z) =>
     smin(
-      cone(X, y, z, 0.325, 1.78, 1.0, 0.19, 0.36, 1.26, 0.79, 0.138),
+      cone(X, y, z, 0.325, 1.78, 0.98, 0.185, 0.36, 1.26, 0.79, 0.138),
       ell(X, y, z, 0.37, 1.29, 0.63, 0.075, 0.09, 0.075),
       0.12,
     ),
@@ -139,14 +154,13 @@ const PART = {
       cone(X, y, z, 0.34, 0.8, 0.81, 0.114, 0.33, 0.45, 0.84, 0.1),
       0.1,
     ),
-  carp: (X, y, z) => cone(X, y, z, 0.33, 0.42, 0.84, 0.108, 0.33, 0.16, 0.92, 0.105),
-  fpaw: (X, y, z) =>
-    smin(ell(X, y, z, 0.33, 0.13, 0.98, 0.155, 0.12, 0.17), toes(X, y, z, 0.33, 1.02), 0.038),
+  carp: (X, y, z) => cone(X, y, z, 0.33, 0.42, 0.84, 0.118, 0.33, 0.17, 0.92, 0.13),
+  fpaw: (X, y, z) => smin(ell(X, y, z, 0.33, 0.157, 1.0, 0.18, 0.138, 0.2), toes(X, y, z, 0.33, 1.02), 0.07),
   fem: (X, y, z) => cone(X, y, z, 0.27, 1.86, -1.08, 0.38, 0.38, 1.34, -0.82, 0.25),
-  tib: (X, y, z) => cone(X, y, z, 0.4, 1.26, -0.82, 0.22, 0.36, 0.66, -1.36, 0.11),
-  hock: (X, y, z) => cone(X, y, z, 0.36, 0.62, -1.38, 0.108, 0.36, 0.17, -1.22, 0.1),
+  tib: (X, y, z) => cone(X, y, z, 0.4, 1.26, -0.84, 0.225, 0.36, 0.66, -1.35, 0.145),
+  hock: (X, y, z) => cone(X, y, z, 0.36, 0.62, -1.37, 0.128, 0.36, 0.18, -1.22, 0.125),
   hpaw: (X, y, z) =>
-    smin(ell(X, y, z, 0.36, 0.125, -1.14, 0.145, 0.115, 0.18), toes(X, y, z, 0.36, -1.09), 0.038),
+    smin(ell(X, y, z, 0.36, 0.152, -1.12, 0.172, 0.134, 0.21), toes(X, y, z, 0.36, -1.09), 0.07),
 };
 export function dPart(i, x, y, z) {
   const n = BONES[i].n;
@@ -176,11 +190,11 @@ export function sdf(x, y, z) {
       PART.dr(x, y, z),
       0.2,
     );
+  if (z < 0.4) d = smin(d, cone(X, y, z, 0.2, 1.84, -0.3, 0.2, 0.32, 1.6, -0.72, 0.18), 0.25); // the loose fold of the flank
   if (z > -0.75) d = smin(d, PART.chest(x, y, z), 0.35);
-  if (z > -0.1) d = smin(d, smin(PART.nk1(x, y, z), PART.nk2(x, y, z), 0.1), 0.25);
+  if (z > -0.1) d = smin(d, smin(PART.nk1(x, y, z), PART.nk2(x, y, z), 0.1), 0.3);
   if (z > 0.05 && y > 1.3) {
-    d = smin(d, cone(x, y, z, 0, 2.62, 1.52, 0.24, 0, 1.98, 1.17, 0.27), 0.14);
-    d = smin(d, cone(x, y, z, 0, 2.5, 0.9, 0.34, 0, 3.0, 1.4, 0.33), 0.3);
+    d = smin(d, cone(x, y, z, 0, 2.5, 0.9, 0.31, 0, 3.0, 1.4, 0.32), 0.3);
   }
   if (z > 0.7 && y > 2.1) d = smin(d, PART.head(x, y, z), 0.18);
   if (z > -0.1 && y < 3.05) {
@@ -188,11 +202,11 @@ export function sdf(x, y, z) {
     l = smin(l, PART.rad(X, y, z), 0.1);
     l = smin(l, PART.carp(X, y, z), 0.05);
     l = smin(l, PART.fpaw(X, y, z), 0.08);
-    d = smin(d, l, y > 1.3 ? mix(0.16, 0.32, Math.min(1, (y - 1.3) / 0.4)) : 0.16);
+    d = smin(d, l, y > 1.3 ? mix(0.16, 0.45, Math.min(1, (y - 1.3) / 0.4)) : 0.16);
   }
   if (z < 0.15) {
-    let l = smin(PART.fem(X, y, z), PART.tib(X, y, z), 0.16);
-    l = smin(l, PART.hock(X, y, z), 0.06);
+    let l = smin(PART.fem(X, y, z), PART.tib(X, y, z), 0.34);
+    l = smin(l, PART.hock(X, y, z), 0.2);
     l = smin(l, PART.hpaw(X, y, z), 0.08);
     d = smin(d, l, y > 1.4 ? mix(0.18, 0.32, Math.min(1, (y - 1.4) / 0.4)) : 0.18);
   }

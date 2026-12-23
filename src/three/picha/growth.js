@@ -12,7 +12,11 @@ export const G = { B: 1, L: 1, T: 1, H: 1, chest: 1, belly: 1, neck: 1, f: 1 };
 export function warp(x, y, z, fo, o, hw, out) {
   const X = Math.abs(x),
     sg = x < 0 ? -1 : 1,
-    lw = ss(1.75, 1.15, y) * ss(0.06, 0.2, X) * Math.max(ss(0.42, 0.62, z), ss(-0.42, -0.62, z)),
+    lo = ss(0.5, 1, y), // down at the paws all of it is leg, right to the inner side
+    lw =
+      ss(1.75, 1.15, y) *
+      ss(0.06 * lo, 0.08 + 0.12 * lo, X) *
+      Math.max(ss(0.42, 0.62, z), ss(-0.42, -0.62, z)),
     fr = z > 0.1;
   const lx = fr ? 0.33 : 0.38,
     lz = fr ? 0.9 : -1.1;
@@ -22,7 +26,7 @@ export function warp(x, y, z, fo, o, hw, out) {
       : z > -0.35
         ? mix(G.belly, G.chest, ss(-0.35, 0.3, z))
         : mix(G.f, G.belly, ss(-1.2, -0.35, z));
-  const fade = ss(1.5, 1.0, z + (y - 2.2) * 0.6) * ss(-1.8, -1.4, z);
+  const fade = ss(1.75, 0.65, z + (y - 2.2) * 0.6) * ss(-1.8, -1.4, z);
   s = (s - 1) * fade;
   let a = x + s * mix(x, lx * sg, lw),
     b = y + s * (y - 2.35) * (1 - lw),
@@ -121,7 +125,7 @@ export class Tape {
   }
 } // 1 unit^3 = 1 litre, and a cat is close to 1 kg per litre
 export const BASE = { back: 34, leg: 19, tail: 24, head: 10 };
-const HEAD0 = 9.2,
+const HEAD0 = 8.85,
   LEG0 = 22;
 // m: only the readings that exist. Everything missing is estimated from what is known.
 export function solve(m, tape, fo, hw, dst) {
