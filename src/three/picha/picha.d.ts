@@ -1,0 +1,90 @@
+import type { Camera, Group, IUniform, Mesh, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
+
+export type PichaPose = 'stand' | 'walk' | 'sit' | 'lie' | 'loaf' | 'sleep' | 'knead' | 'stretch' | 'crouch';
+/** Anything she can be asked to do. She may take the scenic route. */
+export type PichaAct = PichaPose | 'groom' | 'yawn' | 'play';
+/** 'coat' is her as she is; the rest download the first time they are shown */
+export type PichaLayer = 'coat' | 'muscles' | 'deep' | 'bones' | 'organs' | 'vessels' | 'nerves';
+export type PichaSystem = 'bone' | 'muscle' | 'organ' | 'artery' | 'vein' | 'nerve' | 'ligament' | 'pad';
+/** `note` is one plain English sentence, or '' */
+export interface PichaPart {
+  name: string;
+  system: PichaSystem;
+  note: string;
+}
+export type PichaZone = 'head' | 'back' | 'hips' | 'belly' | 'paw' | 'tail';
+/** kg for weight, cm for the rest */
+export interface PichaMeasurements {
+  weight?: number;
+  back?: number;
+  chest?: number;
+  belly?: number;
+  neck?: number;
+  leg?: number;
+}
+export type PichaAssets = Record<string, unknown>;
+
+export interface PichaOptions {
+  assets: PichaAssets;
+  /** hairs to grow: 160 000 suits a phone, 420 000 a desktop with a real GPU */
+  strands?: number;
+  lowDetail?: boolean;
+  reducedMotion?: boolean;
+  measurements?: PichaMeasurements;
+  onStage?: (step: 'coat' | 'face' | 'ready') => void;
+  /** she reacted to being touched; the page decides on the words */
+  onSay?: (about: PichaZone | 'purr') => void;
+  onPose?: (pose: PichaPose) => void;
+}
+
+export interface Picha {
+  group: Group;
+  keyLight: [number, number, number];
+  uniforms: Record<string, IUniform>;
+  shadowGLSL: string;
+  contacts: IUniform<Vector4[]>;
+  update(dt: number, eye: Vector3, pointer: Vector2): void;
+  renderShadow(renderer: WebGLRenderer): void;
+  act(name: PichaAct): void;
+  hit(ndc: Vector2, camera: Camera): PichaZone | null;
+  stroke(ndc: Vector2, camera: Camera): PichaZone | null;
+  endStroke(): void;
+  tap(ndc: Vector2, camera: Camera): PichaZone | null;
+  setToy(position: Vector3 | null): void;
+  onBat: () => void;
+  setLight(key: [number, number, number], ambient: [number, number, number]): void;
+  setBelow(below: boolean): void;
+  setDensity(share: number): void;
+  measure(m: PichaMeasurements): void;
+  makeFur(count: number): {
+    add(...args: unknown[]): void;
+    build(segments: number): Mesh;
+  };
+  /** resolves false if another layer was asked for before this one arrived */
+  showLayer(
+    layer: PichaLayer,
+    options?: { signal?: AbortSignal; onProgress?: (share: number) => void },
+  ): Promise<boolean>;
+  readonly layer: PichaLayer;
+  pickPart(
+    renderer: WebGLRenderer,
+    camera: Camera,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): PichaPart | null;
+  clearPart(): void;
+  random(): number;
+  readonly pose: PichaPose | 'leap' | 'land';
+  readonly root: { x: number; y: number; z: number; yaw: number };
+  headPoint(): Vector3;
+  toWorld(local: [number, number, number]): [number, number, number];
+  joint(name: string): Vector3;
+  size: { B: number; L: number; H: number };
+  purr: { on: boolean; wakeUp(): void };
+  life: { auto: boolean };
+  dispose(): void;
+}
+
+export function createPicha(options: PichaOptions): Promise<Picha>;

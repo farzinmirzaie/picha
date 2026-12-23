@@ -1,0 +1,1130 @@
+// @ts-nocheck
+// What she does with her time: poses, transitions, acts, and the purr.
+// What Picha does with her time. Poses stay plain numbers; acts are small movements layered on top of them.
+import { ss, mix, clamp } from './sculpt.js';
+import { keyed, leapRate } from './feet.js';
+const Z6 = [0, 0, 0, 0, 0, 0];
+export const PD = {
+  cu: 0,
+  la: 1,
+  hy: 0,
+  hr: 0,
+  ey: 1,
+  ro: 0,
+  jw: 0,
+  er: 0,
+  bz: 1,
+  ta: 0,
+  tup: 0,
+  fl: Z6,
+  fr: Z6,
+};
+// The pounce, moment by moment (seconds): coil .14, back legs fully pushed out .42, highest and rounded .56, front paws touch .66, back paws land behind them .84
+const LEAP = {
+  hy: [
+    [0, 0.92],
+    [0.13, 0.8],
+    [0.24, 1.12],
+    [0.34, 1.72],
+    [0.42, 2.0],
+    [0.5, 2.05],
+    [0.56, 2.02],
+    [0.66, 1.98],
+    [0.76, 1.72],
+    [0.88, 1.12],
+    [1.05, 0.86],
+    [1.2, 0.92],
+  ],
+  hz: [
+    [0, -1.5],
+    [0.13, -1.64],
+    [0.3, -1.42],
+    [0.42, -1.28],
+    [0.66, -1.38],
+    [0.84, -1.34],
+    [1.1, -1.5],
+  ],
+  sh: [
+    [0, 0.31],
+    [0.12, 0.27],
+    [0.18, 0.36],
+    [0.26, 0.74],
+    [0.34, 1.1],
+    [0.42, 1.3],
+    [0.47, 1.32],
+    [0.55, 1.2],
+    [0.66, 0.98],
+    [0.76, 0.7],
+    [0.88, 0.48],
+    [1.0, 0.42],
+    [1.2, 0.46],
+  ],
+  s0: [
+    [0, -0.02],
+    [0.13, 0.12],
+    [0.3, -0.08],
+    [0.42, -0.16],
+    [0.54, 0.06],
+    [0.68, 0.3],
+    [0.82, 0.34],
+    [1.0, 0.06],
+    [1.2, -0.02],
+  ],
+  s1: [
+    [0, -0.04],
+    [0.13, 0.14],
+    [0.3, -0.1],
+    [0.42, -0.2],
+    [0.54, 0.08],
+    [0.68, 0.36],
+    [0.82, 0.38],
+    [1.0, 0.06],
+    [1.2, -0.04],
+  ],
+  s2: [
+    [0, 0.02],
+    [0.13, 0.06],
+    [0.32, -0.08],
+    [0.44, -0.12],
+    [0.6, 0.1],
+    [0.74, 0.2],
+    [0.9, 0.1],
+    [1.2, 0.02],
+  ],
+  sc: [
+    [0, 0.2],
+    [0.13, 0.3],
+    [0.34, -0.25],
+    [0.56, -0.55],
+    [0.68, -0.35],
+    [0.8, 0.25],
+    [1.2, 0.2],
+  ],
+  np: [
+    [0, 1.25],
+    [0.12, 1.33],
+    [0.2, 1.24],
+    [0.4, 0.66],
+    [0.52, 0.56],
+    [0.7, 0.85],
+    [0.85, 1.0],
+    [1.2, 0.9],
+  ],
+  hp: [
+    [0, 0.05],
+    [0.2, -0.04],
+    [0.42, 0.06],
+    [0.62, 0.2],
+    [0.8, 0.1],
+    [1.2, 0.05],
+  ],
+  kn: [
+    [0, 0.32],
+    [0.42, 0.08],
+    [0.6, 0.12],
+    [0.86, 0.32],
+  ],
+  fa: [
+    [0, 3.02],
+    [0.16, 2.7],
+    [0.26, 1.35],
+    [0.38, 1.25],
+    [0.52, 2.05],
+    [0.64, 2.1],
+    [0.72, 1.95],
+    [0.84, 1.62],
+    [1.2, 1.58],
+  ],
+  ft: [
+    [0, 0],
+    [0.18, 0.2],
+    [0.28, 0.95],
+    [0.42, 0.75],
+    [0.56, -0.15],
+    [0.66, -0.05],
+    [0.74, 0],
+  ],
+  ha: [
+    [0, 3.09],
+    [0.14, 3.05],
+    [0.24, 2.55],
+    [0.34, 1.7],
+    [0.41, 1.02],
+    [0.48, 0.62],
+    [0.56, 1.0],
+    [0.68, 1.95],
+    [0.8, 2.15],
+    [0.92, 2.8],
+    [1.1, 3.09],
+  ],
+  ht: [
+    [0, 0],
+    [0.26, 0],
+    [0.36, 0.35],
+    [0.43, 0.95],
+    [0.52, 0.95],
+    [0.64, 0.45],
+    [0.76, -0.05],
+    [0.84, 0],
+  ],
+  t0: [
+    [0, -0.3],
+    [0.14, -0.25],
+    [0.34, -0.05],
+    [0.48, 0.18],
+    [0.64, 0.62],
+    [0.8, 0.7],
+    [1.0, 0.1],
+    [1.2, -0.3],
+  ],
+  t1: [
+    [0, 0.2],
+    [0.2, 0.1],
+    [0.42, -0.25],
+    [0.6, 0.15],
+    [0.78, 0.6],
+    [0.95, 0.45],
+    [1.2, 0.2],
+  ],
+};
+export function addPoses(P, HF, HH) {
+  const PI = Math.PI;
+  P.walk = {
+    ...P.stand,
+    hip: [0, 2.26, -1.35],
+    sh: 0.97,
+    f: [0.33, 0.13, 0.13, HF, 0, 0],
+    h: [0.36, 0.13, -0.06, HH, 0, 0],
+    tail: [0, 0.12, -0.12, 1.0],
+    hp: 0.06,
+    np: 0.42,
+    la: 0.35,
+  };
+  P.loaf = {
+    ...P.lie,
+    hip: [0, 0.56, -1.42],
+    sh: 0.29,
+    sp: [0.24, 0.26, 0.18],
+    f: [0.15, 0.15, 0.02, 0.12, 2.8, 0],
+    fd: [0, 0],
+    h: [0.46, 0.12, 0.4, PI - 0.05, 0, 0.12],
+    tail: [1.2, 2.4, -0.35, 0.3],
+    hp: 0.04,
+    np: 0.45,
+    ey: 0.72,
+  };
+  P.sleep = {
+    ...P.lie,
+    hip: [0, 0.58, -1.2],
+    sh: 0.29,
+    sp: [0.02, 0.02, 0.05],
+    cu: 2.1,
+    ro: 0.28,
+    kn: 0.1,
+    f: [0.12, 0.12, 0.05, PI - 0.19, 0, -0.2],
+    fd: [0, 0],
+    h: [0.34, 0.12, 0.45, PI - 0.05, 0, 0.1],
+    hd: [0, 0.14],
+    tail: [1.3, 2.7, -0.35, 0.3],
+    hp: 0.14,
+    hy: 0.95,
+    hr: -0.25,
+    np: 1.45,
+    la: 0,
+    ey: 0,
+    bz: 1.9,
+  };
+  P.knead = {
+    ...P.lie,
+    hip: [0, 0.64, -1.2],
+    sh: 0.48,
+    sp: [0.2, 0.24, 0.1],
+    f: [0.2, 0.13, 0.53, 2.45, 0, 0],
+    fd: [0, 0],
+    hp: 0.12,
+    np: 0.42,
+    ey: 0.4,
+    la: 0.4,
+    tail: [0.3, 1.2, -0.3, 0.3],
+  };
+  P.leap = {
+    ...P.stand,
+    hip: [0, 1.75, -1.35],
+    sh: 1,
+    sp: [-0.1, -0.1, -0.1],
+    f: [0.28, 0.75, 0.95, -0.5, 0.4, 0],
+    h: [0.32, 0.45, -1.15, -0.2, 0.6, 0],
+    tail: [0, 0.1, 0.3, 0.2],
+    hp: 0,
+    np: 0.5,
+  };
+  P.land = { ...P.crouch, sh: 0.42, f: [0.3, 0.12, 0.62, HF - 0.35, 0, 0], np: 0.9 };
+  for (const k in P) P[k] = { ...PD, ...P[k] };
+  return P;
+}
+// a cat gets up front end first, and folds down through a sit
+// which position can follow which; she always takes the shortest natural way round
+const NEXT = {
+  stand: ['sit', 'walk', 'stretch', 'crouch'],
+  walk: ['stand', 'sit', 'crouch'],
+  stretch: ['stand'],
+  sit: ['stand', 'lie', 'crouch'],
+  crouch: ['sit', 'stand'],
+  land: ['crouch', 'sit'],
+  leap: ['land'],
+  lie: ['sit', 'loaf', 'knead', 'sleep'],
+  loaf: ['lie'],
+  knead: ['lie'],
+  sleep: ['lie'],
+};
+const TIME = {
+  sit: 1.15,
+  stand: 1,
+  walk: 0.4,
+  stretch: 1.3,
+  lie: 1.2,
+  crouch: 1.25,
+  loaf: 1.3,
+  knead: 1.3,
+  sleep: 2.8,
+};
+export function route(from, to) {
+  if (from === to) return [[to, 0.5]];
+  const seen = { [from]: null },
+    q = [from];
+  while (q.length) {
+    const a = q.shift();
+    if (a === to) break;
+    for (const b of NEXT[a] || ['sit'])
+      if (!(b in seen)) {
+        seen[b] = a;
+        q.push(b);
+      }
+  }
+  if (!(to in seen)) return [[to, 1.25]];
+  const p = [];
+  for (let n = to; n !== from; n = seen[n]) p.unshift([n, TIME[n] || 1.25]);
+  return p;
+}
+// Sitting and rising happen in stages, not all at once. [start,end] of each part as a share of the whole; g adds the weight shifts in between.
+const bump = (k, a, b) => (k <= a || k >= b ? 0 : Math.sin(((k - a) / (b - a)) * Math.PI) ** 2);
+export const STAGE = {
+  sit: {
+    d: 2.2,
+    t: {
+      hipy: [0.1, 0.62],
+      hip: [0.05, 0.6],
+      sp: [0.02, 0.66],
+      sh: [0.26, 0.74],
+      h: [0.16, 0.56],
+      kn: [0.1, 0.6],
+      f: [0.3, 0.75],
+      sc: [0.2, 0.7],
+      np: [0.1, 0.94],
+      hp: [0.1, 0.8],
+      drop: [0.12, 0.62],
+      wrap: [0.5, 1],
+    },
+    g: (P, k) => {
+      P.np += 0.2 * bump(k, 0.04, 0.52);
+      P.sh -= 0.035 * bump(k, 0.02, 0.4);
+      P.hip[1] -= 0.035 * bump(k, 0.54, 0.82);
+      P.sp[1] += 0.05 * bump(k, 0.5, 0.86);
+    },
+  },
+  lie: {
+    d: 2.5,
+    t: {
+      hipy: [0.45, 0.9],
+      hip: [0.06, 0.7],
+      sp: [0.06, 0.72],
+      sh: [0.03, 0.74],
+      h: [0.1, 0.6],
+      kn: [0.1, 0.6],
+      f: [0.34, 0.74],
+      fd: [0.3, 0.7],
+      sc: [0.2, 0.7],
+      np: [0.45, 0.92],
+      hp: [0.2, 0.8],
+      drop: [0.3, 0.9],
+      wrap: [0.55, 1],
+    },
+    g: (P, k) => {
+      P.np += 0.24 * bump(k, 0.03, 0.62);
+      P.sh -= 0.05 * bump(k, 0.12, 0.4);
+      P.sh -= 0.03 * bump(k, 0.66, 0.9);
+      P.hip[1] -= 0.02 * bump(k, 0.72, 0.95);
+      P.ro += 0.045 * (bump(k, 0.04, 0.3) - bump(k, 0.22, 0.48)) + 0.07 * bump(k, 0.66, 0.98);
+    },
+  },
+  rise: {
+    d: 2.2,
+    t: {
+      hipy: [0.08, 0.55],
+      hip: [0.08, 0.74],
+      sp: [0.16, 0.84],
+      sh: [0.1, 0.8],
+      h: [0.1, 0.6],
+      kn: [0.1, 0.6],
+      f: [0.08, 0.46],
+      fd: [0.1, 0.5],
+      sc: [0.2, 0.8],
+      np: [0.3, 0.92],
+      hp: [0.1, 0.7],
+      drop: [0.2, 0.8],
+      wrap: [0.4, 1],
+    },
+    g: (P, k) => {
+      P.np -= 0.1 * bump(k, 0, 0.24);
+      P.np += 0.14 * bump(k, 0.18, 0.7);
+      P.ro += 0.05 * (bump(k, 0.06, 0.34) - bump(k, 0.26, 0.56));
+      P.sh -= 0.03 * bump(k, 0.34, 0.62);
+      P.hip[1] -= 0.02 * bump(k, 0.6, 0.92);
+    },
+  },
+  // turns her head to her flank, curls round after it, chin down, eyes last
+  sleep: {
+    d: 3.6,
+    t: {
+      hy: [0, 0.46],
+      cu: [0.08, 0.74],
+      ro: [0.25, 0.8],
+      hr: [0.35, 0.9],
+      hipy: [0.2, 0.7],
+      hip: [0.1, 0.7],
+      sp: [0.1, 0.7],
+      sh: [0.24, 0.84],
+      np: [0.5, 0.94],
+      hp: [0.46, 0.92],
+      f: [0.12, 0.7],
+      fd: [0.1, 0.5],
+      h: [0.15, 0.7],
+      hd: [0.15, 0.7],
+      kn: [0.2, 0.7],
+      drop: [0.2, 0.8],
+      wrap: [0.28, 0.92],
+      ey: [0.48, 1],
+      la: [0, 0.4],
+      bz: [0.6, 1],
+    },
+    g: (P, k) => {
+      P.sh += 0.03 * bump(k, 0.1, 0.45);
+      P.sh -= 0.018 * bump(k, 0.84, 1);
+      P.hip[1] -= 0.015 * bump(k, 0.55, 0.85);
+    },
+  },
+  wake: {
+    d: 3.4,
+    t: {
+      ey: [0, 0.34],
+      np: [0.1, 0.5],
+      hp: [0.06, 0.46],
+      hr: [0.05, 0.42],
+      hy: [0.2, 0.66],
+      la: [0.55, 1],
+      cu: [0.26, 0.9],
+      ro: [0.3, 0.85],
+      sh: [0.18, 0.8],
+      hipy: [0.3, 0.85],
+      hip: [0.25, 0.9],
+      sp: [0.3, 0.9],
+      f: [0.35, 0.92],
+      fd: [0.4, 0.92],
+      h: [0.3, 0.85],
+      hd: [0.3, 0.85],
+      kn: [0.3, 0.85],
+      drop: [0.45, 1],
+      wrap: [0.45, 1],
+      bz: [0, 0.4],
+    },
+    g: (P, k) => {
+      P.np -= 0.12 * bump(k, 0.3, 0.75);
+      P.sh += 0.02 * bump(k, 0.25, 0.6);
+    },
+  },
+  // paws walk out first, then the chest sinks between them while the rump stays up and pulls back
+  stretch: {
+    d: 2.0,
+    t: {
+      hipy: [0.1, 0.62],
+      hip: [0.3, 1],
+      sp: [0.3, 0.95],
+      sh: [0.16, 0.86],
+      sc: [0.1, 0.8],
+      f: [0.28, 0.72],
+      h: [0.3, 0.9],
+      np: [0.1, 0.6],
+      hp: [0.4, 0.9],
+      drop: [0.2, 0.9],
+      wrap: [0.2, 0.9],
+    },
+    g: (P, k) => {
+      P.np += 0.16 * bump(k, 0.0, 0.6);
+      P.ro += 0.04 * (bump(k, 0.03, 0.3) - bump(k, 0.2, 0.5));
+    },
+  },
+  loaf: {
+    d: 2.6,
+    t: {
+      f: [0.1, 0.66],
+      fd: [0.3, 0.8],
+      sh: [0.18, 0.74],
+      sp: [0.28, 0.92],
+      hipy: [0.35, 0.95],
+      hip: [0.2, 0.9],
+      h: [0.3, 0.9],
+      np: [0.45, 1],
+      hp: [0.2, 0.8],
+      ey: [0.6, 1],
+      drop: [0.2, 0.8],
+      wrap: [0.35, 1],
+    },
+    g: (P, k) => {
+      P.sh += 0.045 * bump(k, 0.0, 0.55);
+      P.np += 0.14 * bump(k, 0.02, 0.6);
+      P.ro += 0.055 * (bump(k, 0.05, 0.38) - bump(k, 0.28, 0.62)) + 0.03 * bump(k, 0.7, 1);
+    },
+  },
+  up: {
+    d: 1.6,
+    t: {
+      hipy: [0.14, 0.8],
+      hip: [0.08, 0.85],
+      sp: [0.1, 0.8],
+      sh: [0, 0.62],
+      h: [0.2, 0.7],
+      kn: [0.15, 0.7],
+      f: [0.05, 0.55],
+      sc: [0, 0.5],
+      np: [0.1, 0.95],
+      hp: [0.1, 0.9],
+      drop: [0.25, 1],
+      wrap: [0, 0.5],
+    },
+    g: (P, k) => {
+      P.np += 0.1 * bump(k, 0, 0.5);
+      P.ro += 0.045 * (bump(k, 0.05, 0.4) - bump(k, 0.35, 0.75));
+      P.hip[1] += 0.03 * bump(k, 0.6, 0.95);
+    },
+  },
+  down: {
+    d: 1.8,
+    t: {
+      hipy: [0.22, 0.92],
+      hip: [0.1, 0.9],
+      sp: [0.1, 0.9],
+      sh: [0.02, 0.68],
+      h: [0.3, 0.8],
+      kn: [0.2, 0.8],
+      f: [0.1, 0.6],
+      sc: [0.1, 0.7],
+      np: [0, 0.6],
+      hp: [0, 0.7],
+      drop: [0.2, 1],
+      wrap: [0.2, 0.9],
+    },
+    g: (P, k) => {
+      P.ro += 0.05 * (bump(k, 0.05, 0.45) - bump(k, 0.35, 0.8));
+      P.sh -= 0.02 * bump(k, 0.55, 0.95);
+    },
+  },
+  stand: {
+    d: 1.75,
+    t: {
+      hipy: [0.12, 0.66],
+      hip: [0.05, 0.7],
+      sp: [0.14, 0.8],
+      sh: [0.02, 0.55],
+      h: [0.2, 0.66],
+      kn: [0.15, 0.6],
+      f: [0.1, 0.6],
+      sc: [0, 0.5],
+      np: [0.22, 1],
+      hp: [0.2, 0.95],
+      drop: [0.3, 1],
+      wrap: [0, 0.5],
+    },
+    g: (P, k) => {
+      P.np += 0.34 * bump(k, 0, 0.66);
+      P.sh -= 0.075 * bump(k, 0.02, 0.58);
+      P.hip[1] += 0.045 * bump(k, 0.48, 0.9);
+    },
+  },
+};
+export const stageOf = (a, b) =>
+  b === 'sit' && (a === 'stand' || a === 'walk')
+    ? STAGE.sit
+    : b === 'stand' && a === 'sit'
+      ? STAGE.stand
+      : b === 'stand' && a === 'crouch'
+        ? STAGE.up
+        : b === 'crouch' && a === 'stand'
+          ? STAGE.down
+          : b === 'lie' && a === 'sit'
+            ? STAGE.lie
+            : b === 'sit' && a === 'lie'
+              ? STAGE.rise
+              : b === 'stretch' && a === 'stand'
+                ? STAGE.stretch
+                : b === 'loaf' && a === 'lie'
+                  ? STAGE.loaf
+                  : b === 'sleep' && a === 'lie'
+                    ? STAGE.sleep
+                    : a === 'sleep' && b === 'lie'
+                      ? STAGE.wake
+                      : null;
+export const staged = (a, b, k, S) => {
+  const o = {},
+    T = S.t,
+    e = (q) => {
+      const w = T[q] || [0, 1];
+      return ss(w[0], w[1], k);
+    };
+  for (const q in a) {
+    const c = e(q);
+    o[q] = Array.isArray(a[q])
+      ? a[q].map((v, i) => {
+          const u = q === 'tail' ? (i < 2 ? e('wrap') : e('drop')) : q === 'hip' && i === 1 ? e('hipy') : c;
+          return v + (b[q][i] - v) * u;
+        })
+      : a[q] + (b[q] - a[q]) * c;
+  }
+  S.g(o, k);
+  return o;
+};
+export const HOLD = { groom: 13.5, yawn: 3.6, wiggle: 2.3, pounce: 1.26, stretch: 3.4 };
+const BASE = { groom: ['sit', 'lie', 'loaf'], yawn: ['sit', 'lie', 'loaf', 'stand'] };
+const pulse = (t, a, b, c, d) => ss(a, b, t) * (1 - ss(c, d, t));
+export class Life {
+  constructor(x) {
+    Object.assign(this, x);
+    this.act = null;
+    this.queue = [];
+    this.way = null;
+    this.auto = true;
+    this.idle = 0;
+    this.dwell = 9;
+    this.love = 0;
+    this.lean = 0;
+    this.zone = '';
+    this.bat = null;
+    this.gone = 0;
+    this.trap = -9;
+    this.lash = 0;
+    this.toyT = 0;
+    this.arch = 0;
+    this.wake = 0;
+  }
+  busy() {
+    return !!(this.act || this.queue.length);
+  }
+  // a plan is a list: pose names and act names, played in order
+  plan(list, user) {
+    this.queue = [...list];
+    this.act = null;
+    this.way = null;
+    this.idle = user ? -25 : 0;
+    this.root.y = 0;
+    this.next();
+  }
+  next() {
+    const n = this.queue.shift();
+    if (!n) return this.done && this.done();
+    if (typeof n === 'object') return this.start(n.act, n);
+    if (n in HOLD && n !== 'stretch') {
+      const ok = BASE[n];
+      if (ok && !ok.includes(this.st.name)) {
+        this.queue.unshift(n);
+        return this.go('sit');
+      }
+      return this.start(n);
+    }
+    this.go(n);
+    if (n === 'stretch') this.start('stretch');
+  }
+  start(n, o = {}) {
+    this.act = { n, t: 0, d: o.d || HOLD[n] || 6, ...o };
+    if (n === 'pounce') {
+      const r = this.root,
+        a = r.yaw;
+      let L = o.far ?? 2.7;
+      while (L > 0 && (Math.abs(r.x + Math.sin(a) * L) > 5 || Math.abs(r.z + Math.cos(a) * L - 0.6) > 4))
+        L -= 0.1;
+      L = Math.max(0, L);
+      this.feet.leap(Math.sin(a) * L, Math.cos(a) * L);
+    }
+  }
+  go(n) {
+    this.pose(n);
+  }
+  walkTo(x, z, then = []) {
+    this.queue = then;
+    this.act = null;
+    this.way = [x, z];
+    if (this.st.name !== 'walk') this.pose('walk');
+  }
+  spot() {
+    const a = this.R() * 6.283,
+      k = 0.6 + 0.4 * this.R();
+    return [Math.cos(a) * 4.2 * k, Math.sin(a) * 2.9 * k + 0.6];
+  }
+  think() {
+    const n = this.st.name,
+      r = this.R(),
+      pick = (...o) => {
+        let s = o.reduce((a, v) => a + v[0], 0) * this.R();
+        for (const [w, f] of o) {
+          s -= w;
+          if (s <= 0) return f();
+        }
+        o[0][1]();
+      };
+    const P =
+      (...l) =>
+      () =>
+        this.plan(l);
+    this.dwell = 7 + this.R() * 9;
+    const stroll = () => this.walkTo(...this.spot(), [this.R() < 0.7 ? 'sit' : 'loaf']);
+    if (n === 'sleep') {
+      this.dwell = 5;
+      return pick(
+        [
+          3,
+          () => {
+            this.dwell = 25 + this.R() * 30;
+          },
+        ],
+        [1, P('yawn', 'stretch', 'sit')],
+      );
+    }
+    if (n === 'sit')
+      return pick(
+        [3, P('groom')],
+        [3.5, stroll],
+        [2, P('loaf')],
+        [1.5, P('yawn', 'lie')],
+        [1, P('crouch', 'wiggle', 'pounce', 'sit')],
+      );
+    if (n === 'stand' || n === 'walk' || n === 'stretch')
+      return pick([3, P('sit')], [1.5, stroll], [1, P('stretch', 'sit')]);
+    if (n === 'crouch' || n === 'land') return pick([2, P('wiggle', 'pounce', 'sit')], [2, P('sit')]);
+    if (n === 'knead') return pick([1, P('loaf')], [1, P('sleep')]);
+    return pick(
+      [3, P('sleep')],
+      [2, P('groom')],
+      [1.5, P('knead', 'loaf')],
+      [1.5, P('yawn', 'stretch', 'stand')],
+      [1, P('sit')],
+    );
+  }
+  // ---- every frame, before the skeleton is solved
+  update(dt, o) {
+    const st = this.st,
+      r = this.root,
+      settled = st.k === 1 && !st.q.length;
+    this.idle += dt;
+    this.love += ((o.pet ? 1 : 0) - this.love) * (1 - Math.exp(-dt * (o.pet ? 1.6 : 0.55)));
+    this.lash = Math.max(0, this.lash - dt * 0.5);
+    this.wake = Math.max(0, this.wake - dt);
+    if (this.act) {
+      const a = this.act;
+      if (!(a.t === 0 && !settled && a.n !== 'pounce')) a.t += dt * (a.n === 'pounce' ? leapRate(a.t) : 1);
+      if (a.n === 'pounce') {
+        if (a.t > 0.17 && !a.u) {
+          a.u = 1;
+          this.setPose('leap', 0.38, 1);
+        }
+        if (a.t > 0.62 && !a.l) {
+          a.l = 1;
+          this.setPose('land', 0.42, 1);
+        }
+      }
+      if (a.t >= a.d) {
+        this.act = null;
+        this.idle = Math.min(this.idle, 0);
+        this.next();
+      }
+    } else if (this.queue.length && settled && !this.way && st.name !== 'walk') {
+      a: {
+        this.hold = (this.hold || 0) + dt;
+        if (this.hold < (st.name === 'knead' ? this.kh || (this.kh = 8 + this.R() * 6) : 0.5)) break a;
+        this.kh = 0;
+        this.hold = 0;
+        this.next();
+      }
+    }
+    // walking somewhere: the feet and the ground agree on speed
+    let sp = 0;
+    if (st.name !== 'walk') {
+      r.yr *= Math.exp(-dt * 3.5);
+      r.yaw += r.yr * dt;
+      this.feet.vx = this.feet.vz = 0;
+    } else {
+      if (!this.way) this.way = this.spot();
+      const [tx, tz] = this.way,
+        dx = tx - r.x,
+        dz = tz - r.z,
+        d = Math.hypot(dx, dz),
+        w = wrap(Math.atan2(dx, dz) - r.yaw);
+      const yr = clamp(w * 1.7, -0.68, 0.68) * this.feet.give(Math.sign(w));
+      r.yr += (yr - r.yr) * (1 - Math.exp(-dt * (Math.abs(yr) < Math.abs(r.yr) ? 6 : 2.6)));
+      sp = st.walk * mix(1, 0.3, ss(0.45, 1.4, Math.abs(w))) * mix(0.42, 1, ss(1, 3, d));
+      r.yaw += r.yr * dt * st.walk;
+      const vx = Math.sin(r.yaw) * sp * this.gait,
+        vz = Math.cos(r.yaw) * sp * this.gait;
+      this.feet.vx = vx;
+      this.feet.vz = vz;
+      r.x += vx * dt;
+      r.z += vz * dt;
+      this.wt = (this.wt || 0) + dt;
+      if (d < 1 || this.wt > 16) {
+        this.wt = 0;
+        this.way = null;
+        if (this.queue.length || (this.auto && this.idle > 0)) {
+          const q = this.queue.length ? this.queue : ['sit'];
+          this.queue = q;
+          this.idle = Math.min(this.idle, 0);
+          this.next();
+        }
+      }
+    }
+    this.sp = sp;
+    if (o.calm) return;
+    if (this.toy) return this.play(dt, settled);
+    if (
+      this.auto &&
+      settled &&
+      !this.act &&
+      !this.queue.length &&
+      this.love < 0.25 &&
+      this.idle > this.dwell &&
+      (st.name !== 'walk' || this.idle > 18)
+    ) {
+      this.idle = 0;
+      this.think();
+    }
+  }
+  play(dt, settled) {
+    const st = this.st,
+      r = this.root,
+      t = this.toy,
+      dx = t.x - r.x,
+      dz = t.z - r.z,
+      d = Math.hypot(dx, dz),
+      w = wrap(Math.atan2(dx, dz) - r.yaw);
+    this.toyT += dt;
+    this.gone = Math.max(0, this.gone - dt);
+    if (this.act || this.queue.length) return;
+    if (st.name === 'walk' && st.k === 1) {
+      if (this.toyT > 1) {
+        this.way = null;
+        this.pose('sit');
+        this.toyT = 0;
+      }
+      return;
+    }
+    if (settled && ['lie', 'loaf', 'knead', 'sleep', 'stretch'].includes(st.name) && this.toyT > 1) {
+      this.pose(st.name === 'sleep' ? 'lie' : 'crouch');
+      this.toyT = 0;
+      return;
+    }
+    if (Math.abs(w) > 0.25 && d > 0.8) {
+      r.yr += (clamp(w * 1.4, -0.8, 0.8) - r.yr) * (1 - Math.exp(-dt * 7));
+    }
+    if (settled && d > 2.1 && t.y < 1.1 && Math.abs(w) < 0.35 && this.gone <= 0 && this.toyT > 1.6) {
+      this.toyT = 0;
+      this.gone = 4;
+      this.plan(
+        [
+          ...(st.name === 'crouch' ? [] : ['crouch']),
+          'wiggle',
+          { act: 'pounce', far: clamp(d - 1.7, 0.5, 2.6) },
+          'crouch',
+        ],
+        1,
+      );
+      return;
+    }
+    if (!this.bat && d < 2.35 && d > 0.9 && t.y < 3.6 && Math.abs(w) < 0.8 && this.toyT > 0.55) {
+      this.toyT = -0.15 * this.R();
+      this.bat = { t: 0, s: w > 0 ? 'L' : 'R' };
+    }
+  }
+  // ---- turns the current act into numbers on top of the pose. Returns paws that must reach a point.
+  overlay(P, t, o) {
+    const st = this.st,
+      reach = {},
+      a = this.act;
+    const L = this.love,
+      z = this.zone;
+    this.bend =
+      (this.bend || 0) +
+      ((st.name === 'walk' ? this.root.yr * st.walk : 0) - (this.bend || 0)) * (1 - Math.exp(-o.dt * 3));
+    P.cu += clamp(this.bend * 0.3, -0.32, 0.32);
+    P.hy += this.bend * 0.22;
+    this.kw = clamp((this.kw || 0) + (st.name === 'knead' && st.k > 0.6 ? 1.6 : -2.2) * o.dt);
+    if (this.kw > 0) {
+      const k = ss(0, 1, this.kw);
+      const w0 = t * 4.3 + 0.45 * Math.sin(t * 0.83) + 0.25 * Math.sin(t * 2.1 + 1),
+        w = w0 - 0.32 * Math.cos(w0);
+      for (const [n, f] of [
+        ['fl', 0],
+        ['fr', Math.PI],
+      ]) {
+        const u = ss(0.05, 0.95, 0.5 + 0.5 * Math.sin(w + f)),
+          v = Math.max(0, Math.cos(w + f));
+        P[n] = [...P[n]];
+        P[n][1] += 0.185 * u * k;
+        P[n][2] += (0.19 * u - 0.12) * k + 0.07 * v * u * k;
+        P[n][3] += -0.4 * u * k;
+        P[n][4] += (0.8 * u * u - 0.16 * (1 - u)) * k;
+      }
+      // the pressing side sinks, the lifting side rises, and the head sways after it
+      const r = Math.sin(w - 0.25);
+      P.ro += r * 0.07 * k;
+      P.cu += r * 0.045 * k;
+      P.hr -= Math.sin(w - 0.8) * 0.05 * k;
+      P.hip = [P.hip[0] + r * 0.03 * k, P.hip[1], P.hip[2]];
+      P.sh += Math.cos(2 * w) * 0.01 * k;
+      P.hp += Math.cos(2 * w - 0.7) * 0.018 * k;
+    }
+    if (st.name === 'sleep' && st.k === 1) {
+      const d = (t * 0.071) % 1;
+      if (d < 0.05) {
+        P.fr = [...P.fr];
+        P.fr[1] += Math.abs(Math.sin(d * 120)) * 0.035;
+        P.er += Math.sin(d * 160) * 0.3;
+      }
+      if (L > 0.3) P.hp -= 0.1 * L;
+    }
+    {
+      const on = st.k === 1 && !a && st.name !== 'walk' && !this.queue.length ? 1 : 0;
+      this.still = (this.still || 0) + (on - (this.still || 0)) * (1 - Math.exp(-o.dt * 1.6));
+      const k = this.still,
+        up = ['sit', 'stand', 'crouch'].includes(st.name) ? 1 : 0;
+      this.sN = (this.sN ?? 6) - o.dt;
+      if (this.sN < 0) {
+        this.sN = 8 + this.R() * 11;
+        this.sT = (this.sT > 0 ? -1 : 1) * (0.4 + 0.6 * this.R());
+      }
+      const w = 2.6,
+        h = o.dt;
+      this.sV =
+        ((this.sV || 0) + ((this.sT || 0) - (this.sX || 0)) * w * w * h) / (1 + 2 * w * h + w * w * h * h);
+      this.sX = (this.sX || 0) + this.sV * h;
+      const n = Math.sin(t * 1.07) + 0.6 * Math.sin(t * 0.61 + 2) + 0.4 * Math.sin(t * 1.83 + 1),
+        X = (this.sX * (st.name === 'stand' ? 0.085 : 0.05) + n * 0.011) * k * up;
+      P.hip = [P.hip[0] + X, P.hip[1], P.hip[2] + Math.sin(t * 0.73) * 0.012 * k * up];
+      P.ro -= X * 0.55;
+      P.cu -= X * 0.35;
+      P.hr += X * 0.3;
+      const b = Math.sin(o.br || 0),
+        b2 = Math.sin((o.br || 0) - 0.5);
+      P.sh += b * (up ? 0.004 : 0.008) * k;
+      P.hp -= b2 * 0.01 * k;
+      if (!up) P.hr += this.sX * 0.03 * k * (st.name === 'sleep' ? 0.4 : 1);
+    }
+    if (a)
+      switch (a.n) {
+        case 'yawn': {
+          const k = pulse(a.t, 0.25, 1.35, 2.2, 3.0);
+          P.jw = k;
+          P.hp -= 0.42 * pulse(a.t, 0.1, 1.2, 2.3, 3.4);
+          P.ey = Math.min(P.ey, 1 - ss(0.3, 0.9, a.t) * (1 - ss(2.6, 3.3, a.t)));
+          P.er += 0.8 * k;
+          P.la *= 1 - 0.8 * k;
+          P.np -= 0.1 * k;
+          break;
+        }
+        case 'stretch': {
+          const k = pulse(a.t, 0.2, 1.2, 2.4, 3.3);
+          P.hip = [P.hip[0], P.hip[1] + 0.05 * k, P.hip[2] - 0.16 * k];
+          P.sh -= 0.05 * k;
+          P.sp = [P.sp[0] - 0.05 * k, P.sp[1] - 0.07 * k, P.sp[2] - 0.04 * k];
+          P.jw = pulse(a.t, 0.9, 1.6, 2.0, 2.6) * 0.8;
+          P.ey = 1 - k;
+          P.hp -= 0.25 * k;
+          P.er += 0.5 * k;
+          P.la *= 1 - k;
+          break;
+        }
+        case 'wiggle': {
+          const k = pulse(a.t, 0.1, 1.3, 1.85, 2.1),
+            s = Math.sin(a.t * 17 + 1.1 * Math.sin(a.t * 4.3));
+          for (const [f, g] of [
+            ['hL', 1],
+            ['hR', -1],
+          ]) {
+            const o = this.feet.s[f];
+            if (!o.sw) o.y = Math.max(o.y, Math.max(0, s * g - 0.25) * 0.075 * k);
+          }
+          P.hip = [P.hip[0] + s * 0.15 * k, P.hip[1] + 0.1 * k, P.hip[2]];
+          P.ro += s * 0.11 * k;
+          P.cu -= s * 0.085 * k;
+          P.ta += k;
+          P.dil = k;
+          P.fl = [...P.fl];
+          P.fr = [...P.fr];
+          P.np += 0.1 * k;
+          break;
+        }
+        case 'pounce': {
+          const q = ss(-0.02, 0.17, a.t) * (1 - ss(0.98, 1.22, a.t)),
+            g = (n) => keyed(LEAP[n], a.t),
+            m = (v, n) => mix(v, g(n), q);
+          P.dil = 1;
+          P.er += 0.3 * (1 - ss(0.9, 1.2, a.t));
+          P.hip = [P.hip[0] * (1 - q), m(P.hip[1], 'hy'), m(P.hip[2], 'hz')];
+          P.sh = m(P.sh, 'sh');
+          P.sp = [m(P.sp[0], 's0'), m(P.sp[1], 's1'), m(P.sp[2], 's2')];
+          P.sc = m(P.sc, 'sc');
+          P.np = m(P.np, 'np');
+          P.hp = m(P.hp, 'hp');
+          P.kn = m(P.kn, 'kn');
+          P.cu *= 1 - q;
+          P.f = [...P.f];
+          P.h = [...P.h];
+          P.f[1] = mix(P.f[1], 0.12, ss(0.46, 0.655, a.t));
+          P.h[1] = mix(P.h[1], 0.13, ss(0.62, 0.83, a.t));
+          P.f[3] = m(P.f[3], 'fa');
+          P.f[4] = m(P.f[4], 'ft');
+          P.h[3] = m(P.h[3], 'ha');
+          P.h[4] = m(P.h[4], 'ht');
+          P.tail = [P.tail[0] * (1 - q), P.tail[1] * (1 - q * 0.7), m(P.tail[2], 't0'), m(P.tail[3], 't1')];
+          break;
+        }
+        case 'groom': {
+          const e = pulse(a.t, 0, 1.0, a.d - 1.1, a.d),
+            c = Math.max(0, a.t - 0.8) % 5.8,
+            W = pulse(c, 2.9, 3.5, 5.2, 5.8),
+            h = this.headPt,
+            b = Math.sin(a.t * 10.5),
+            lk = pulse(c, 0.1, 0.5, 2.7, 3.0) * (1 - W),
+            u = 0.5 + 0.5 * Math.cos(((c - 3.5) / 0.85) * Math.PI);
+          P.hp += mix(0.5 + b * 0.1 * lk, 0.44 - 0.1 * u, W) * e;
+          P.hy -= mix(0.22, 0.3, W) * e;
+          P.hr += mix(0.08, 0.34 + 0.08 * u, W) * e;
+          P.np += 0.12 * e;
+          P.la *= 1 - e;
+          P.ey = Math.min(P.ey, 1 - mix(0.62, 0.93, W) * e);
+          P.er += 0.35 * u * W * e;
+          P.ro += 0.03 * e;
+          P.tg = Math.max(0, b) * lk * e;
+          const A = h(-0.06, 2.165 - b * 0.02 * lk, 1.0),
+            B = h(mix(-0.2, -0.46, u), mix(2.28, 2.84, u), mix(0.98, 0.52, u));
+          reach.R = { p: A.map((v, i) => mix(v, B[i], W)), k: e, m: mix(-1.05, -0.9, W), t: 0.15 };
+          break;
+        }
+      }
+    // hands
+    if (L > 0.02) {
+      const s = this.lean;
+      P.ey = Math.min(P.ey, mix(1, 0.34, ss(0.15, 0.8, L)));
+      if (z === 'head') {
+        P.hr -= s * 0.24 * L;
+        P.hy += s * 0.2 * L;
+        P.hp -= 0.1 * L;
+        P.er += 0.25 * L;
+      } else if (z === 'hips') {
+        if (['stand', 'walk'].includes(st.name)) {
+          P.hip = [P.hip[0], P.hip[1] + 0.12 * L, P.hip[2]];
+          P.ta += 0.0;
+          P.tup = L;
+        } else P.tup = L * 0.5;
+        P.hy += s * 0.3 * L;
+      } else {
+        P.hy += s * 0.12 * L;
+        P.sp = [P.sp[0] - 0.05 * L, P.sp[1] - 0.05 * L, P.sp[2]];
+      }
+      P.la *= 1 - 0.6 * L;
+    }
+    const q = t - this.trap;
+    if (q < 2.2) {
+      const k = pulse(q, 0, 0.18, 1.5, 2.1);
+      P.er += 1.1 * k;
+      P.dil = k;
+      P.hp += 0.25 * k;
+      for (const s of ['L', 'R'])
+        reach[s] = {
+          p: [
+            o.hit[0] + (s === 'L' ? 0.12 : -0.12),
+            o.hit[1] + Math.sin(q * 22 + (s === 'L' ? 0 : 3)) * 0.1 * k,
+            o.hit[2],
+          ],
+          k,
+          m: -0.4,
+          t: 0.2,
+        };
+    }
+    P.ta += this.lash;
+    if (this.bat) {
+      const b = this.bat;
+      b.t += o.dt;
+      const k = pulse(b.t, 0, 0.17, 0.24, 0.5);
+      if (o.toyL) reach[b.s] = { p: o.toyL, k, m: -0.35, t: 0.5 };
+      if (b.t > 0.15 && !b.hit) {
+        b.hit = 1;
+        this.onBat && this.onBat(b.s);
+      }
+      if (b.t > 0.5) this.bat = null;
+    }
+    if (this.toy) P.dil = Math.max(P.dil || 0, 0.75);
+    return reach;
+  }
+}
+export const wrap = (a) => {
+  a %= 6.28319;
+  return a > 3.14159 ? a - 6.28319 : a < -3.14159 ? a + 6.28319 : a;
+};
+// a purr is breath chopped about 26 times a second
+export class Purr {
+  constructor() {
+    this.on = true;
+    this.v = 0;
+  }
+  wakeUp() {
+    if (this.c || !this.on) return;
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    try {
+      const c = (this.c = new C()),
+        n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate),
+        d = n.getChannelData(0);
+      let b = 0;
+      for (let i = 0; i < d.length; i++) {
+        b = b * 0.94 + (Math.random() * 2 - 1) * 0.06;
+        const ph = ((i / c.sampleRate) * 26) % 1;
+        d[i] = (b * 3.2 + 0.35 * Math.sin(ph * 6.283 * 2) * Math.exp(-ph * 5)) * (Math.exp(-ph * 4.2) + 0.12);
+      }
+      const s = c.createBufferSource();
+      s.buffer = n;
+      s.loop = true;
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 320;
+      this.f = f;
+      this.g = c.createGain();
+      this.g.gain.value = 0;
+      s.connect(f).connect(this.g).connect(c.destination);
+      this.s = s;
+      s.start();
+    } catch {
+      this.c = null;
+    }
+  }
+  set(v, t) {
+    if (!this.c) return;
+    const br = Math.sin(t * 2.3),
+      k = this.on ? v * (br > 0 ? 0.55 + 0.45 * br : 0.42 - 0.25 * br) : 0;
+    this.g.gain.setTargetAtTime(k * 0.9, this.c.currentTime, 0.12);
+    this.f.frequency.setTargetAtTime(br > 0 ? 360 : 250, this.c.currentTime, 0.15);
+    this.s.playbackRate.setTargetAtTime(br > 0 ? 1.05 : 0.93, this.c.currentTime, 0.2);
+  }
+  close() {
+    try {
+      this.s && this.s.stop();
+      this.c && this.c.close();
+    } catch {}
+    this.c = null;
+  }
+}

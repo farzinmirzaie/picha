@@ -97,6 +97,7 @@ ${identity.looks} Home: ${identity.home}.
 - [Weight tracker](${SITE}/weight/): weight chart, stats and the weigh-in ledger
 - [Cat-years converter](${SITE}/cat-years/): her age in human years, feline life stages, converter for any cat
 - [The Royal Academy](${SITE}/training/): training courses with step-by-step curricula and live progress (per-course pages under /training/<slug>/)
+- [Meet Her Majesty](${SITE}/majesty/): an interactive 3D model of her, built to her own measurements (needs a browser with WebGL)
 - [Reading Picha](${SITE}/body-language/): a body-language field guide to her moods
 
 ## Identity

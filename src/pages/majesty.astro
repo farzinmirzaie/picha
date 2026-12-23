@@ -1,0 +1,342 @@
+---
+/**
+ * Meet Her Majesty: Picha in 3D. The page is chrome and copy only; the scene is
+ * src/three/stage.ts and she herself is the standalone model in src/three/picha.
+ * On phones the stage fills the space between the app bar and the tab bar, so
+ * the page never scrolls and every drag belongs to her.
+ */
+import { Icon } from 'astro-icon/components';
+import Layout from '../layouts/Layout.astro';
+import PageHeader from '../components/PageHeader.astro';
+import Footer from '../components/Footer.astro';
+import Button from '../components/ui/Button.astro';
+import { getMajestyCopy, type MajestyActId, type MajestyLayerId } from '../i18n/content';
+import { currentMeasurements } from '../data/measurements';
+import { weightHistory } from '../data/weights';
+
+const locale = Astro.currentLocale ?? 'en';
+const c = getMajestyCopy(locale);
+
+const acts: MajestyActId[] = [
+  'sit', 'walk', 'play', 'lie', 'loaf', 'groom', 'yawn', 'stretch', 'knead', 'sleep', 'stand',
+];
+
+const layers: MajestyLayerId[] = ['bones', 'muscles', 'deep', 'organs', 'vessels', 'nerves'];
+
+// She is built to the latest tape and scale readings, so she grows with the ledgers.
+const size = {
+  weight: weightHistory.at(-1)?.kg,
+  ...Object.fromEntries(Object.entries(currentMeasurements).map(([k, v]) => [k, v?.cm])),
+};
+
+const chip =
+  'min-h-11 shrink-0 rounded-full border border-blush-200/70 bg-paper-50/85 px-4 text-sm font-bold whitespace-nowrap text-ink-900 shadow-sm backdrop-blur-md transition-colors duration-200 hover:bg-blush-100 active:bg-blush-600 active:text-white aria-pressed:border-blush-600 aria-pressed:bg-blush-600 aria-pressed:text-white dark:border-plum-700 dark:bg-plum-900/85 dark:text-paper-100 dark:hover:bg-plum-800 dark:aria-pressed:bg-blush-600';
+const row = 'no-scrollbar flex gap-2 overflow-x-auto overscroll-x-contain px-4 md:flex-wrap md:justify-center';
+const round =
+  'flex h-12 w-12 items-center justify-center rounded-full border border-blush-200/70 bg-paper-50/85 text-blush-600 shadow-sm backdrop-blur-md transition-colors duration-200 hover:bg-blush-100 aria-pressed:border-blush-600 aria-pressed:bg-blush-600 aria-pressed:text-white dark:border-plum-700 dark:bg-plum-900/85 dark:text-blush-300 dark:hover:bg-plum-800 dark:aria-pressed:border-blush-600 dark:aria-pressed:bg-blush-600 dark:aria-pressed:text-white';
+---
+
+<Layout
+  title={c.metaTitle}
+  description={c.metaDescription}
+  current="tools"
+  appTitle={c.appTitle}
+>
+  <div class="hidden md:block">
+    <PageHeader kicker={c.kicker} title={c.title} blurb={c.blurb} />
+  </div>
+  <h1 class="sr-only md:hidden">{c.title}</h1>
+
+  <section class="mx-auto w-full md:max-w-4xl md:px-5 md:pt-4" aria-label={c.title}>
+    <div
+      data-majesty
+      data-size={JSON.stringify(size)}
+      class="majesty group relative isolate overflow-hidden bg-blush-200 select-none md:rounded-3xl md:border md:border-blush-200/70 md:shadow-sm dark:bg-plum-900 dark:md:border-plum-700"
+    >
+      <canvas
+        data-majesty-canvas
+        role="img"
+        aria-label={c.sceneLabel}
+        class="absolute inset-0 h-full w-full cursor-grab touch-none opacity-0 transition-opacity duration-700 group-data-[state=ready]:opacity-100 active:cursor-grabbing"
+      ></canvas>
+
+      <!-- while she dresses -->
+      <div
+        class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center transition-opacity duration-500 group-data-[state=ready]:opacity-0 group-data-[state=failed]:hidden"
+      >
+        <Icon name="ph:crown" class="float-slow h-10 w-10 text-blush-600 dark:text-blush-300" aria-hidden="true" />
+        <p class="font-display text-xl font-semibold" role="status">{c.loading}</p>
+        <div class="h-1.5 w-44 overflow-hidden rounded-full bg-paper-50/70 dark:bg-plum-700">
+          <div
+            data-majesty-bar
+            class="h-full w-full origin-left scale-x-0 rounded-full bg-blush-600 transition-transform duration-300 rtl:origin-right dark:bg-blush-400"
+          >
+          </div>
+        </div>
+        <p class="text-sm text-ink-600 dark:text-ink-400">{c.loadingNote}</p>
+      </div>
+
+      <!-- if she cannot be shown -->
+      <div
+        class="absolute inset-0 hidden flex-col items-center justify-center gap-5 px-8 text-center group-data-[state=failed]:flex"
+        role="alert"
+      >
+        <Icon name="ph:crown" class="h-10 w-10 text-blush-600 dark:text-blush-300" aria-hidden="true" />
+        <p data-majesty-why class="max-w-sm leading-relaxed"></p>
+        <Button icon="ph:hand-heart" data-majesty-retry>{c.failed.retry}</Button>
+      </div>
+
+      <!-- her remarks -->
+      <p
+        data-majesty-say
+        role="status"
+        class="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit max-w-[calc(100%-9rem)] translate-y-1 rounded-2xl bg-paper-50/90 px-4 py-2 text-center text-sm font-semibold text-ink-900 opacity-0 shadow-sm backdrop-blur-md transition duration-300 data-[on]:translate-y-0 data-[on]:opacity-100 dark:bg-plum-900/90 dark:text-paper-100"
+      >
+      </p>
+
+      <div
+        data-majesty-controls
+        class="invisible opacity-0 transition-opacity duration-500 group-data-[state=ready]:visible group-data-[state=ready]:opacity-100"
+      >
+        <div class="absolute end-3 top-4 flex flex-col gap-2.5 md:end-5 md:top-5">
+          <button type="button" class={round} aria-label={c.feather} title={c.feather} aria-pressed="false" data-majesty-feather>
+            <Icon name="ph:feather" class="h-6 w-6" aria-hidden="true" />
+          </button>
+          <button type="button" class={round} aria-label={c.closeUp} title={c.closeUp} aria-pressed="false" data-majesty-view="face">
+            <Icon name="ph:magnifying-glass-plus" class="h-6 w-6" aria-hidden="true" />
+          </button>
+          <button type="button" class={round} aria-label={c.paws} title={c.paws} aria-pressed="false" data-majesty-view="paws">
+            <Icon name="ph:paw-print" class="h-6 w-6" aria-hidden="true" />
+          </button>
+          <button type="button" class={round} aria-label={c.inside} title={c.inside} aria-pressed="false" data-majesty-inside>
+            <Icon name="ph:bone" class="h-6 w-6" aria-hidden="true" />
+          </button>
+          <button type="button" class={round} aria-label={c.sound} title={c.sound} aria-pressed="true" data-majesty-sound>
+            <Icon name="ph:speaker-high" class="h-6 w-6" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="majesty-acts pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2.5">
+          <!-- the part last tapped -->
+          <div
+            data-majesty-part
+            hidden
+            aria-live="polite"
+            class="pointer-events-auto mx-4 rounded-2xl border border-blush-200/70 bg-paper-50/90 px-4 py-3 shadow-sm backdrop-blur-md md:mx-auto md:w-full md:max-w-md dark:border-plum-700 dark:bg-plum-900/90"
+          >
+            <p data-majesty-part-system class="text-xs font-bold text-blush-600 dark:text-blush-300"></p>
+            <p data-majesty-part-name dir="ltr" class="font-display text-lg leading-snug font-semibold rtl:text-right"></p>
+            <p data-majesty-part-note class="mt-0.5 text-sm leading-relaxed text-ink-600 dark:text-ink-400"></p>
+          </div>
+          <div class:list={['pointer-events-auto', row]} role="group" aria-label={c.insideLabel} data-majesty-layers hidden>
+            {
+              layers.map((id) => (
+                <button type="button" class={chip} data-majesty-layer={id} aria-pressed="false">
+                  {c.layers[id]}
+                </button>
+              ))
+            }
+          </div>
+          <div class:list={['pointer-events-auto', row]} role="group" aria-label={c.requestsLabel}>
+            {
+              acts.map((id) => (
+                <button type="button" class={chip} data-majesty-act={id}>
+                  {c.acts[id]}
+                </button>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <Footer />
+</Layout>
+
+<style>
+  /* Phones: exactly the room between the app bar (3.5rem) and the tab bar
+     (4.5rem). The body reserves 5rem for the latter; the negative margin takes
+     back the difference, so there is no gap and nothing to scroll. */
+  .majesty {
+    height: calc(100dvh - 3.5rem - 1px - 4.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin-bottom: calc(-0.5rem + env(safe-area-inset-bottom));
+    min-height: 20rem;
+  }
+  .majesty [hidden] {
+    display: none;
+  }
+  .majesty-acts {
+    padding-bottom: 1rem;
+  }
+  @media (min-width: 768px) {
+    .majesty {
+      height: min(38rem, calc(100dvh - 8rem));
+      margin-bottom: 0;
+    }
+    .majesty-acts {
+      padding-bottom: 1.25rem;
+    }
+  }
+</style>
+
+<script>
+  import { getMajestyCopy } from '../i18n/content';
+  import type { Stage, StageView } from '../three/stage';
+  import type { PichaAct, PichaLayer, PichaPart } from '../three/picha/picha';
+
+  let leave: AbortController | null = null;
+
+  function enter() {
+    const root = document.querySelector<HTMLElement>('[data-majesty]');
+    if (!root || root.dataset.bound) return;
+    root.dataset.bound = '1';
+    const c = getMajestyCopy(document.documentElement.lang);
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(`[data-majesty-${s}]`)!;
+    const visit = (leave = new AbortController());
+    const { signal } = visit;
+    const bar = $('bar');
+    const bubble = $('say');
+    const feather = $('feather');
+    const sound = $('sound');
+    let stage: Stage | null = null;
+    let hush = 0;
+
+    const say = (text: string, hold = false) => {
+      bubble.textContent = text;
+      bubble.dataset.on = '';
+      clearTimeout(hush);
+      if (!hold) hush = window.setTimeout(() => delete bubble.dataset.on, 4200);
+    };
+    const press = (b: HTMLElement, on: boolean) => b.setAttribute('aria-pressed', String(on));
+    const pressed = (b: HTMLElement) => b.getAttribute('aria-pressed') === 'true';
+    const views = root.querySelectorAll<HTMLElement>('[data-majesty-view]');
+    const inside = $('inside');
+    const layers = $('layers');
+    const layerChips = root.querySelectorAll<HTMLElement>('[data-majesty-layer]');
+    const card = $('part');
+    const showPart = (part: PichaPart | null) => {
+      card.hidden = !part;
+      if (!part) return;
+      $('part-system').textContent = c.systems[part.system];
+      $('part-name').textContent = part.name;
+      // the one-line notes exist in English only
+      $('part-note').textContent = document.documentElement.lang === 'en' ? part.note : '';
+    };
+    /** Take the coat off down to a layer (fetched the first time), or put it back on. */
+    let asked = 0;
+    const undress = async (name: PichaLayer) => {
+      const turn = ++asked;
+      const on = name !== 'coat';
+      press(inside, on);
+      layers.hidden = !on;
+      layerChips.forEach((b) => press(b, b.dataset.majestyLayer === name));
+      showPart(null);
+      if (on) press(feather, false);
+      const wait = on ? window.setTimeout(() => say(c.insideLoading, true), 250) : 0;
+      try {
+        const shown = await stage?.layer(name, (p) => {
+          if (turn === asked && p > 0.02 && p < 1) say(`${c.insideLoading} ${Math.round(p * 100)}%`, true);
+        });
+        clearTimeout(wait);
+        if (!shown || turn !== asked) return;
+        if (on) say(c.insideHint);
+        else delete bubble.dataset.on;
+      } catch (err) {
+        clearTimeout(wait);
+        if (signal.aborted || turn !== asked) return;
+        console.error('[majesty]', err);
+        await undress('coat');
+        say(c.insideFailed);
+      }
+    };
+    const fail = (text: string) => {
+      stage?.dispose();
+      stage = null;
+      $('why').textContent = text;
+      root.dataset.state = 'failed';
+    };
+
+    const receive = async () => {
+      root.dataset.state = 'loading';
+      bar.style.transform = 'scaleX(.03)';
+      // a canvas whose context was thrown away cannot be reused
+      const old = $<HTMLCanvasElement>('canvas');
+      const canvas = old.cloneNode() as HTMLCanvasElement;
+      old.replaceWith(canvas);
+      try {
+        const { createStage } = await import('../three/stage');
+        const made = await createStage({
+          canvas,
+          signal,
+          measurements: JSON.parse(root.dataset.size ?? '{}'),
+          onProgress: (p) => (bar.style.transform = `scaleX(${Math.max(0.03, p)})`),
+          onSay: (about) => {
+            const lines = c.says[about];
+            say(lines[Math.floor(Math.random() * lines.length)]);
+          },
+          onView: (v) => views.forEach((b) => press(b, b.dataset.majestyView === v)),
+          onPart: showPart,
+          onLost: () => fail(c.failed.other),
+        });
+        if (signal.aborted) return made.dispose();
+        stage = made;
+        made.sound(pressed(sound));
+        press(inside, false);
+        layers.hidden = true;
+        showPart(null);
+        root.dataset.state = 'ready';
+        say(c.hint);
+        if (import.meta.env.DEV || root.dataset.debug !== undefined) Object.assign(window, { majesty: made });
+      } catch (err) {
+        if (signal.aborted) return;
+        console.error('[majesty]', err);
+        fail(/webgl/i.test(String(err)) ? c.failed.noGraphics : c.failed.other);
+      }
+    };
+
+    root.addEventListener(
+      'click',
+      (e) => {
+        const b = (e.target as Element).closest<HTMLElement>('button');
+        if (!b) return;
+        if (b.matches('[data-majesty-retry]')) return void receive();
+        if (!stage) return;
+        const { majestyAct, majestyView, majestyLayer } = b.dataset;
+        if (majestyAct) {
+          press(feather, false);
+          stage.act(majestyAct as PichaAct);
+        } else if (majestyView) {
+          stage.look(pressed(b) ? 'full' : (majestyView as StageView));
+        } else if (majestyLayer) {
+          if (!pressed(b)) void undress(majestyLayer as PichaLayer);
+        } else if (b === inside) {
+          void undress(pressed(b) ? 'coat' : 'bones');
+        } else if (b === feather) {
+          const on = !pressed(b);
+          // she only plays with her coat on
+          if (on && pressed(inside)) void undress('coat');
+          press(b, on);
+          stage.feather(on);
+          if (on) say(c.featherHint);
+        } else if (b === sound) {
+          press(b, !pressed(b));
+          stage.sound(pressed(b));
+        }
+      },
+      { signal },
+    );
+    signal.addEventListener('abort', () => {
+      clearTimeout(hush);
+      stage?.dispose();
+      stage = null;
+    });
+    receive();
+  }
+
+  document.addEventListener('astro:page-load', enter);
+  document.addEventListener('astro:before-swap', () => {
+    leave?.abort();
+    leave = null;
+  });
+</script>

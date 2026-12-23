@@ -275,7 +275,7 @@ export const toolsCopy: Record<string, ToolsCopy> = {
   en: {
     metaTitle: 'Tools · Picha 🐾',
     metaDescription:
-      "Picha's toolbox: pet passport, weight tracker, cat-years converter, the Royal Academy and a body-language reader.",
+      "Picha's toolbox: pet passport, an audience in 3D, weight tracker, cat-years converter, the Royal Academy and a body-language reader.",
     kicker: 'Her gadgets',
     title: 'The royal workshop',
     blurb:
@@ -286,6 +286,10 @@ export const toolsCopy: Record<string, ToolsCopy> = {
       detail: "Her official document: particulars, microchip and the registrar's paw.",
     },
     cards: [
+      {
+        title: 'Meet Her Majesty',
+        detail: 'An audience with Picha in 3D. Stroke her, wave a feather, wait for approval.',
+      },
       {
         title: 'Staff room',
         detail: 'Where the humans keep the treats and the registrar PIN. Members only.',
@@ -328,6 +332,10 @@ export const toolsCopy: Record<string, ToolsCopy> = {
     },
     cards: [
       {
+        title: 'Menghadap Tuan Puteri',
+        detail: 'Sesi menghadap Picha dalam 3D. Belai dia, goyangkan bulu mainan, tunggu perkenan.',
+      },
+      {
         title: 'Bilik kakitangan',
         detail: 'Tempat manusia menyimpan snek dan PIN pendaftar. Ahli sahaja.',
       },
@@ -366,6 +374,7 @@ export const toolsCopy: Record<string, ToolsCopy> = {
       detail: '她的官方证件：个人资料、芯片，以及登记员的爪印。',
     },
     cards: [
+      { title: '觐见女王陛下', detail: '以 3D 形式觐见 Picha。摸摸她，挥挥羽毛，静候恩准。' },
       { title: '员工室', detail: '人类存放零食和登记员 PIN 的地方。仅限会员。' },
       { title: '体重追踪器', detail: '每一次称重都绘成图表，让皇家腰围永远不会悄悄失控。' },
       { title: '身体尺寸', detail: '她的尺寸都存档，订衣服和胸背带不用再猜。' },
@@ -387,6 +396,7 @@ export const toolsCopy: Record<string, ToolsCopy> = {
       detail: 'سند رسمی او: مشخصات، میکروچیپ و پنجه‌ی ثبت‌کننده.',
     },
     cards: [
+      { title: 'دیدار با علیاحضرت', detail: 'شرفیابی به حضور Picha به صورت سه‌بعدی. نوازشش کنید، پر را تکان دهید و منتظر تأیید بمانید.' },
       { title: 'اتاق کارکنان', detail: 'جایی که انسان‌ها تنقلات و پینِ ثبت‌کننده را نگه می‌دارند. فقط اعضا.' },
       { title: 'ردیاب وزن', detail: 'هر وزن‌کشی، روی نمودار، تا دور کمر سلطنتی هرگز بی‌خبر بالا نرود.' },
       { title: 'اندازه‌ها', detail: 'سایزهایش در پرونده، برای سفارش لباس و قلاده بدون حدس زدن.' },
@@ -398,6 +408,243 @@ export const toolsCopy: Record<string, ToolsCopy> = {
   },
 };
 export const getToolsCopy = (locale?: string): ToolsCopy => toolsCopy[locale ?? 'en'] ?? toolsCopy.en;
+
+// ---------------------------------------------------------------------------
+// Meet Her Majesty (/majesty): the 3D audience. Used at build and by the client
+// script (her replies when touched). `acts` ids are PichaAct in src/three/picha.
+// ---------------------------------------------------------------------------
+export type MajestyActId =
+  | 'sit' | 'walk' | 'play' | 'lie' | 'loaf' | 'groom' | 'yawn' | 'stretch' | 'knead' | 'sleep' | 'stand';
+export type MajestyLayerId = 'muscles' | 'deep' | 'bones' | 'organs' | 'vessels' | 'nerves';
+
+export interface MajestyCopy {
+  metaTitle: string;
+  metaDescription: string;
+  kicker: string;
+  title: string;
+  /** short mobile app-bar label */
+  appTitle: string;
+  blurb: string;
+  /** describes the 3D view to screen readers */
+  sceneLabel: string;
+  hint: string;
+  loading: string;
+  loadingNote: string;
+  failed: { noGraphics: string; other: string; retry: string };
+  requestsLabel: string;
+  acts: Record<MajestyActId, string>;
+  feather: string;
+  featherHint: string;
+  closeUp: string;
+  paws: string;
+  sound: string;
+  inside: string;
+  insideLabel: string;
+  layers: Record<MajestyLayerId, string>;
+  insideLoading: string;
+  insideHint: string;
+  insideFailed: string;
+  /** which system a tapped part belongs to; part names themselves stay in the anatomical English/Latin */
+  systems: Record<'bone' | 'muscle' | 'organ' | 'artery' | 'vein' | 'nerve' | 'ligament' | 'pad', string>;
+  /** what she lets you know, by where you touched */
+  says: Record<'purr' | 'head' | 'back' | 'hips' | 'belly' | 'paw' | 'tail', string[]>;
+}
+
+const majestyCopy: Record<string, MajestyCopy> = {
+  en: {
+    metaTitle: 'Meet Her Majesty · Picha 🐾',
+    metaDescription:
+      'An audience with Picha in 3D: stroke her, wave a feather, and ask politely for a sit, a stretch or a nap.',
+    kicker: 'By appointment only',
+    title: 'Meet Her Majesty',
+    appTitle: 'Her Majesty',
+    blurb:
+      'A private audience, in three dimensions. She is built to her own measurements and does as she pleases. You may make requests.',
+    sceneLabel: 'Picha in 3D, on her rug',
+    hint: 'Stroke her to pet. Drag beside her to look around.',
+    loading: 'Her Majesty is getting dressed',
+    loadingNote: 'Every hair is placed by paw.',
+    failed: {
+      noGraphics: 'This browser cannot draw in 3D right now, so she is not receiving visitors here. Try another browser or device.',
+      other: 'The audience was cut short. Check the connection and ask again.',
+      retry: 'Ask again',
+    },
+    requestsLabel: 'Requests she may consider',
+    acts: {
+      sit: 'Sit', walk: 'Walk', play: 'Pounce', lie: 'Lie down', loaf: 'Loaf', groom: 'Wash',
+      yawn: 'Yawn', stretch: 'Stretch', knead: 'Knead', sleep: 'Nap', stand: 'Stand',
+    },
+    feather: 'Feather',
+    featherHint: 'Move the feather. She is considering it.',
+    closeUp: 'Close-up',
+    paws: 'Paw pads',
+    sound: 'Purring sound',
+    inside: 'Look inside',
+    insideLabel: 'What is under the coat',
+    layers: { muscles: 'Muscles', deep: 'Deep muscles', bones: 'Bones', organs: 'Organs', vessels: 'Vessels', nerves: 'Nerves' },
+    insideLoading: 'Fetching the royal records…',
+    insideHint: 'Tap any part to learn its name. Drag to turn her.',
+    insideFailed: 'The records did not arrive. Check the connection and try again.',
+    systems: {
+      bone: 'Bone', muscle: 'Muscle', organ: 'Organ', artery: 'Artery', vein: 'Vein', nerve: 'Nerve',
+      ligament: 'Ligament or cartilage', pad: 'Paw pad',
+    },
+    says: {
+      purr: ['Permission granted. Continue.', 'She is purring. Do not get used to it.', 'Acceptable technique.'],
+      head: ['The royal forehead. Proceed.', 'Yes. There.'],
+      back: ['Noted. Keep going.', 'Your application is under review.'],
+      hips: ['Correct spot. Employee of the month.'],
+      belly: ['It was a trap. It is always a trap.', 'You were warned by nobody. That is on you.'],
+      paw: ['That paw is private.', 'Paws are not a public service.'],
+      tail: ['The tail is decorative. Hands off.', 'She noticed. She will remember.'],
+    },
+  },
+  ms: {
+    metaTitle: 'Menghadap Tuan Puteri · Picha 🐾',
+    metaDescription:
+      'Sesi menghadap Picha dalam 3D: belai dia, goyangkan bulu mainan, dan minta dengan sopan supaya dia duduk, menggeliat atau tidur sekejap.',
+    kicker: 'Dengan temu janji sahaja',
+    title: 'Menghadap Tuan Puteri',
+    appTitle: 'Tuan Puteri',
+    blurb:
+      'Sesi menghadap secara peribadi, dalam tiga dimensi. Dia dibina mengikut ukurannya sendiri dan berbuat sesuka hati. Anda boleh mengemukakan permohonan.',
+    sceneLabel: 'Picha dalam 3D, di atas permaidaninya',
+    hint: 'Usap dia untuk membelai. Seret di sebelahnya untuk melihat sekeliling.',
+    loading: 'Tuan Puteri sedang bersiap',
+    loadingNote: 'Setiap helai bulu disusun dengan tapak kaki.',
+    failed: {
+      noGraphics: 'Pelayar ini tidak dapat melukis 3D buat masa ini, jadi dia tidak menerima tetamu di sini. Cuba pelayar atau peranti lain.',
+      other: 'Sesi menghadap terputus. Semak sambungan dan mohon semula.',
+      retry: 'Mohon semula',
+    },
+    requestsLabel: 'Permohonan yang mungkin dia pertimbangkan',
+    acts: {
+      sit: 'Duduk', walk: 'Berjalan', play: 'Terkam', lie: 'Baring', loaf: 'Jadi roti', groom: 'Bersihkan diri',
+      yawn: 'Menguap', stretch: 'Menggeliat', knead: 'Menguli', sleep: 'Tidur sekejap', stand: 'Berdiri',
+    },
+    feather: 'Bulu mainan',
+    featherHint: 'Gerakkan bulu itu. Dia sedang mempertimbangkannya.',
+    closeUp: 'Dari dekat',
+    paws: 'Tapak kaki',
+    sound: 'Bunyi dengkuran manja',
+    inside: 'Lihat di dalam',
+    insideLabel: 'Apa yang ada di bawah bulunya',
+    layers: { muscles: 'Otot', deep: 'Otot dalam', bones: 'Tulang', organs: 'Organ', vessels: 'Salur darah', nerves: 'Saraf' },
+    insideLoading: 'Mengambil rekod diraja…',
+    insideHint: 'Ketik mana-mana bahagian untuk mengetahui namanya. Seret untuk memusingkannya.',
+    insideFailed: 'Rekod tidak sampai. Semak sambungan dan cuba lagi.',
+    systems: {
+      bone: 'Tulang', muscle: 'Otot', organ: 'Organ', artery: 'Arteri', vein: 'Vena', nerve: 'Saraf',
+      ligament: 'Ligamen atau rawan', pad: 'Tapak kaki',
+    },
+    says: {
+      purr: ['Kebenaran diberikan. Teruskan.', 'Dia sedang mendengkur manja. Jangan terbiasa sangat.', 'Teknik yang boleh diterima.'],
+      head: ['Dahi diraja. Silakan.', 'Ya. Di situ.'],
+      back: ['Direkodkan. Teruskan.', 'Permohonan anda sedang disemak.'],
+      hips: ['Tempat yang betul. Pekerja terbaik bulan ini.'],
+      belly: ['Itu perangkap. Memang sentiasa perangkap.', 'Tiada siapa memberi amaran. Itu salah anda.'],
+      paw: ['Kaki itu hak peribadi.', 'Tapak kaki bukan perkhidmatan awam.'],
+      tail: ['Ekor itu hiasan. Jangan sentuh.', 'Dia perasan. Dia akan ingat.'],
+    },
+  },
+  zh: {
+    metaTitle: '觐见女王陛下 · Picha 🐾',
+    metaDescription: '以 3D 形式觐见 Picha：摸摸她，挥挥羽毛，再礼貌地请她坐下、伸个懒腰或打个盹。',
+    kicker: '仅限预约',
+    title: '觐见女王陛下',
+    appTitle: '女王陛下',
+    blurb: '一场三维的私人觐见。她按自己的真实尺寸打造，行事全凭心情。你可以提出请求。',
+    sceneLabel: '3D 的 Picha，坐在她的地毯上',
+    hint: '在她身上滑动就是抚摸，在她旁边拖动可以环顾四周。',
+    loading: '女王陛下正在更衣',
+    loadingNote: '每一根毛都由猫爪亲自摆放。',
+    failed: {
+      noGraphics: '这个浏览器目前无法显示 3D，她在此不接见访客。请换一个浏览器或设备。',
+      other: '觐见被迫中断。请检查网络后再次求见。',
+      retry: '再次求见',
+    },
+    requestsLabel: '她或许会考虑的请求',
+    acts: {
+      sit: '坐下', walk: '走走', play: '扑击', lie: '趴下', loaf: '农民揣', groom: '洗脸',
+      yawn: '打哈欠', stretch: '伸懒腰', knead: '踩奶', sleep: '打盹', stand: '站起来',
+    },
+    feather: '羽毛',
+    featherHint: '动一动羽毛。她正在考虑。',
+    closeUp: '近看',
+    paws: '肉垫',
+    sound: '呼噜声',
+    inside: '看看里面',
+    insideLabel: '毛皮之下',
+    layers: { muscles: '肌肉', deep: '深层肌肉', bones: '骨骼', organs: '器官', vessels: '血管', nerves: '神经' },
+    insideLoading: '正在调取皇家档案…',
+    insideHint: '点按任意部位查看名称，拖动可以转动她。',
+    insideFailed: '档案没有送达。请检查网络后重试。',
+    systems: {
+      bone: '骨骼', muscle: '肌肉', organ: '器官', artery: '动脉', vein: '静脉', nerve: '神经',
+      ligament: '韧带或软骨', pad: '肉垫',
+    },
+    says: {
+      purr: ['准了。继续。', '她在打呼噜。别习以为常。', '手法尚可。'],
+      head: ['这是御额。请继续。', '对，就是那里。'],
+      back: ['已记录。继续。', '你的申请正在审核中。'],
+      hips: ['位置正确。本月最佳员工。'],
+      belly: ['这是陷阱。一直都是陷阱。', '没人警告过你。那是你的问题。'],
+      paw: ['那只爪子是私人的。', '爪子不提供公共服务。'],
+      tail: ['尾巴是装饰品。请勿触摸。', '她注意到了。她会记住的。'],
+    },
+  },
+  fa: {
+    metaTitle: 'دیدار با علیاحضرت · Picha 🐾',
+    metaDescription:
+      'شرفیابی سه‌بعدی به حضور Picha: نوازشش کنید، پر را تکان دهید و مؤدبانه بخواهید بنشیند، کش بیاید یا چرتی بزند.',
+    kicker: 'فقط با وقت قبلی',
+    title: 'دیدار با علیاحضرت',
+    appTitle: 'علیاحضرت',
+    blurb:
+      'یک شرفیابی خصوصی، در سه بُعد. با اندازه‌های واقعی خودش ساخته شده و هر کاری دلش بخواهد می‌کند. شما می‌توانید درخواست بدهید.',
+    sceneLabel: 'پیچا به صورت سه‌بعدی، روی فرش خودش',
+    hint: 'برای نوازش، دست روی او بکشید. برای دیدن اطراف، کنار او بکشید.',
+    loading: 'علیاحضرت در حال آماده شدن است',
+    loadingNote: 'هر تار مو با پنجه سر جایش گذاشته می‌شود.',
+    failed: {
+      noGraphics: 'این مرورگر فعلاً نمی‌تواند سه‌بعدی نمایش دهد، پس او اینجا مهمان نمی‌پذیرد. مرورگر یا دستگاه دیگری را امتحان کنید.',
+      other: 'شرفیابی نیمه‌کاره ماند. اتصال اینترنت را بررسی کنید و دوباره درخواست بدهید.',
+      retry: 'درخواست دوباره',
+    },
+    requestsLabel: 'درخواست‌هایی که شاید بررسی کند',
+    acts: {
+      sit: 'بنشین', walk: 'قدم بزن', play: 'بپر', lie: 'دراز بکش', loaf: 'نان شو', groom: 'خودت را بشور',
+      yawn: 'خمیازه بکش', stretch: 'کش بیا', knead: 'خمیر ورز بده', sleep: 'چرت بزن', stand: 'بایست',
+    },
+    feather: 'پر',
+    featherHint: 'پر را حرکت دهید. دارد بررسی‌اش می‌کند.',
+    closeUp: 'از نزدیک',
+    paws: 'کف پنجه‌ها',
+    sound: 'صدای خُرخُر',
+    inside: 'نگاهی به درون',
+    insideLabel: 'زیر پوشش مو',
+    layers: { muscles: 'عضلات', deep: 'عضلات عمقی', bones: 'استخوان‌ها', organs: 'اندام‌ها', vessels: 'رگ‌ها', nerves: 'اعصاب' },
+    insideLoading: 'در حال آوردن پرونده‌های سلطنتی…',
+    insideHint: 'برای دیدن نام هر بخش روی آن بزنید. برای چرخاندن، بکشید.',
+    insideFailed: 'پرونده‌ها نرسید. اتصال اینترنت را بررسی کنید و دوباره امتحان کنید.',
+    systems: {
+      bone: 'استخوان', muscle: 'عضله', organ: 'اندام', artery: 'سرخرگ', vein: 'سیاهرگ', nerve: 'عصب',
+      ligament: 'رباط یا غضروف', pad: 'بالشتک پنجه',
+    },
+    says: {
+      purr: ['اجازه داده شد. ادامه دهید.', 'دارد خُرخُر می‌کند. عادت نکنید.', 'روش قابل قبولی است.'],
+      head: ['پیشانی سلطنتی. بفرمایید.', 'بله. همان‌جا.'],
+      back: ['ثبت شد. ادامه دهید.', 'درخواست شما در دست بررسی است.'],
+      hips: ['جای درست. کارمند نمونه‌ی ماه.'],
+      belly: ['تله بود. همیشه تله است.', 'کسی به شما هشدار نداد. تقصیر خودتان است.'],
+      paw: ['آن پنجه خصوصی است.', 'پنجه‌ها خدمات عمومی نیستند.'],
+      tail: ['دُم تزئینی است. دست نزنید.', 'متوجه شد. یادش می‌ماند.'],
+    },
+  },
+};
+
+export const getMajestyCopy = (locale?: string): MajestyCopy =>
+  majestyCopy[locale ?? 'en'] ?? majestyCopy.en;
 
 // ---------------------------------------------------------------------------
 // Cat-years converter. Facts (the maths in catYears(), month bounds) stay in

@@ -22,6 +22,7 @@ Repo: <https://github.com/farzinmirzaie/picha> (public)
 | **[Astro](https://astro.build) 5** (static output) | Content-first, ships zero JS by default → perfect for a fast profile page on GitHub Pages. **Islands** let us drop in React/Svelte/Vue/vanilla for interactive tools later *without a rewrite* — this is the "don't block future tooling" requirement. |
 | **Tailwind CSS 4** (via `@tailwindcss/vite`) | CSS-first config in `src/styles/global.css` (`@theme`). Utility classes are easy for an AI to read and edit consistently. |
 | **TypeScript (strict)** | Typed data model; catches mistakes at build (`astro check` runs in `pnpm build`). |
+| **[three.js](https://threejs.org)** 0.170 (pinned) | Her 3D portrait on `/majesty` only. It is imported dynamically by that page's script, so no other page ships it. Pinned because the shaders lean on three's internal chunks: upgrade deliberately, then look at her. |
 | **pnpm** | Package manager. Node 22 (`.nvmrc`). |
 | **GitHub Actions → GitHub Pages** | Push to `master` = build + deploy + versioned release, no manual steps. |
 
@@ -55,6 +56,11 @@ src/
                        # tab badge, and the PWA app-icon badge
   lib/weight-viz.ts    # weight chart/stats renderers (build + client, no drift)
   lib/sb.ts            # Supabase REST/RPC helpers for client scripts
+  three/picha/         # her 3D model, standalone: no page, scene or copy inside.
+                       # createPicha() in picha.js, typed by picha.d.ts
+  three/stage.ts       # the scene around her for /majesty (rug, halo, light,
+                       # camera, touch, frame pacing), in the site's colours
+  three/feather.ts     # the feather toy
   i18n/ui.ts           # i18n chrome dictionary: LOCALES + short per-language
                        # strings (nav, picker) via t(locale, key). See § Languages
   i18n/content.ts      # i18n page prose: get<Page>Copy(locale) + localize*()
@@ -129,6 +135,9 @@ src/
     cat-years.astro    # Cat-years converter — her age in human years + slider
                        # converter + life stages; logic (catYears, humanAgeLine,
                        # felineStages) lives in picha.ts (current="tools")
+    majesty.astro      # "Her Majesty": the 3D audience (current="tools"). Markup +
+                       # UI wiring only; the 3D lives in src/three. See § Her
+                       # Majesty in 3D
     training/index.astro   # Royal Academy hub — courses grouped by status
     training/[slug].astro  # one page per course: step ladder, rules, practice tick
     body-language.astro    # "Reading Picha" — body-language field guide; ears,
@@ -288,6 +297,39 @@ the client writes via the PIN-gated `save_push_subscription` /
 `delete_push_subscription` RPCs, and the reminder sender reads it with the
 `service_role` key (which bypasses RLS). See § PWA notifications and
 `docs/notifications.md`.
+
+### Her Majesty in 3D (`/majesty`)
+
+- **Three layers, keep them apart.** `src/three/picha/` is the cat and knows
+  nothing about the site; `src/three/stage.ts` is the room around her;
+  `majesty.astro` is buttons and copy. A new scene should reuse the model as is.
+- **What downloads when.** First visit: the stage chunk (three.js + model code)
+  and about 1.6 MB of `assets/` (body, pads, bust, four pictures). **Everything
+  under the coat is on demand**: `picha.showLayer('bones')` imports `inside.js`
+  and fetches only the files that layer needs (`loadInside` in assets.js, 0.7 to
+  3 MB a layer, kept for the visit). Don't import `inside.js` statically.
+- **`assets/*.bin` are generated** (gzip; format described at the top of
+  assets.js) from a sculpting project that is not in this repo. They can't be
+  edited by hand; change shape through `sculpt.js` / `growth.js` instead.
+  `parts.json` lists `[name, system]` by part id; the order must match the ids
+  in the files.
+- **Her size is live**: the page passes the latest weight + measurements from
+  the ledgers to `measure()`, so logging them resizes her on the next build.
+- **Coat is pure white, no collar** (owner's call: yellow in her photos was
+  medicine).
+- **Part names stay in anatomical English/Latin** in every locale; only the
+  system label ("Bone", "Nerve") is translated. The one-line notes
+  (`part-notes.js`) are English and shown on the English page only. They are
+  general cat anatomy, not her medical record.
+- The model files are plain JS with `@ts-nocheck`, on purpose; `picha.d.ts` is
+  the contract, so update it with any API change.
+- **Privacy**: nothing showing people or the home belongs in `assets/`. The
+  textures are crops of her only, with metadata stripped.
+- **Debugging**: put `data-debug` on `[data-majesty]` before the script runs and
+  `window.majesty` exposes the model plus `debug.pause/advance/draw`, which is
+  how to step her in a headless browser (software WebGL is slow).
+- The stage must be disposed on `astro:before-swap` (the page does this through
+  an AbortController) or ClientRouter leaks a WebGL context per visit.
 
 ### AI-friendly surface
 

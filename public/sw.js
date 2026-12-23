@@ -3,7 +3,7 @@
  * Scope is /picha/ (served from that path on GitHub Pages).
  * Bump CACHE when the precache list or site structure changes.
  */
-const CACHE = 'picha-v17';
+const CACHE = 'picha-v18';
 const BASE = '/picha/';
 const PRECACHE = [
   BASE,
@@ -14,6 +14,7 @@ const PRECACHE = [
   `${BASE}weight/`,
   `${BASE}measurements/`,
   `${BASE}cat-years/`,
+  `${BASE}majesty/`,
   `${BASE}training/`,
   `${BASE}manifest.webmanifest`,
   `${BASE}icon-192.png`,
