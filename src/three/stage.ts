@@ -227,6 +227,10 @@ export async function createStage(o: StageOptions) {
   let view: StageView = 'full';
   let fly: { to: THREE.Vector3; at: THREE.Vector3; pace: number } | null = null;
   const camV = [new THREE.Vector3(), new THREE.Vector3()];
+  /** how far she has got ahead of the camera, and how fast it is catching up */
+  const trail = new THREE.Vector3();
+  const trailV = new THREE.Vector3();
+  let flown: { to: THREE.Vector3 } | null = null;
   const head = new THREE.Vector3();
   const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
   /** what the camera looks at in each position, in her own frame */
@@ -511,13 +515,30 @@ export async function createStage(o: StageOptions) {
       view === 'face'
         ? picha.headPoint().sub(before)
         : new THREE.Vector3(picha.root.x - x, picha.root.y - y, picha.root.z - z);
-    if (view === 'full' && follow.update(dt, ctl.target)) fly = null;
-    else if (step.lengthSq() && step.length() < 0.5) {
+    if (step.length() > 2) step.set(0, 0, 0);
+    if (view === 'full' && follow.update(dt, ctl.target)) {
+      fly = null;
+      trail.set(0, 0, 0);
+      trailV.set(0, 0, 0);
+    } else {
+      if (fly && fly !== flown) {
+        // the flight starts from where she is now: whatever the camera still had to catch up on is part of it
+        camV.forEach((v) => v.add(trailV));
+        trail.set(0, 0, 0);
+        trailV.set(0, 0, 0);
+      }
+      // she is quicker off the mark than a good cameraman: he lets her go a little, then catches up
+      trail.add(step);
+      const w = view === 'full' && !reduced ? 9 : 60;
+      trailV.addScaledVector(trail, w * w * dt).divideScalar((1 + w * dt) ** 2);
+      step.copy(trailV).multiplyScalar(dt);
+      trail.sub(step);
       cam.position.add(step);
       ctl.target.add(step);
       fly?.to.add(step);
       fly?.at.add(step);
     }
+    flown = fly;
     if (fly) {
       const n = Math.max(1, Math.ceil(dt / 0.017));
       const h = dt / n;

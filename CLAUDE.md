@@ -354,6 +354,20 @@ the client writes via the PIN-gated `save_push_subscription` /
     the floor, `y > 0.8`). Every paw has its own `g`, her body the hind paws' `g`;
     fur, contact shadows and the shadow camera follow through `uGY`.
   - Reduced motion: she only walks over, and never goes by herself.
+- **How she gets about** (`picha/gait.js`): `PACE` has the speeds (units of 10 cm a
+  second), `BEAT` the strides a second for each speed, `OFF` the footfall of walk,
+  trot and run, `carry()` what her trunk does (bob, bow of the back, lean, braking).
+  `life.tread()` drives her: it plans the brake so that she arrives, never creeps,
+  and slows for bends. What she is up to (`setOff(mood)`) picks the gait: `stroll`
+  alone, `walk` for the Walk button, `trot` when sent somewhere, `run`
+  after prey, sometimes after a `prowl`. The pose is called `walk` in every gait.
+  - `feet.js` keeps a clock per paw (`o.c`: in the air up to 0.36, then down), so a
+    change of gait never makes a paw jump. A leg at full stretch lets go of the floor
+    instead of being dragged.
+  - Raise a speed and you must check the stride: speed / BEAT x share on the floor
+    must stay under about 2.2 units, or her legs cannot reach and the paws slide.
+  - `plan()` while she runs waits until she has braked (`life.halt`).
+  - The camera trails her by a spring (`trail` in stage.ts), it is not bolted to her.
 - **Playing**: `stage.play(call | treat | ball | feather | laser | throne | post)`. The page has
   one row of play chips, which gives way to the layer chips while looking inside,
   so there are never more than two rows. Toys only report where they are; what she

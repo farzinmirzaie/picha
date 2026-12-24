@@ -5,8 +5,9 @@ import { ss, mix, clamp } from './sculpt.js';
 import { hopPlan, hopAt } from './den.js';
 export const FT = ['hL', 'hR', 'fL', 'fR'];
 const wrap = (a) => a - 6.28319 * Math.round(a / 6.28319);
-const OFF = { hL: 0, fL: 0.75, hR: 0.5, fR: 0.25 },
-  SW = 0.36; // lateral sequence: hind, then the front paw on the same side
+const SW = 0.36;
+// c runs 0..SW while a paw is in the air and on to 1 while it is down, whatever share of the stride that takes (gait.js)
+const warp = (c, sw) => (c < sw ? (c / sw) * SW : SW + ((c - sw) / (1 - sw)) * (1 - SW));
 // one stride per paw, from lift-off (0) through landing (.36) to lift-off again. Read off Muybridge's cat, plate 716.
 const K = {
   f: {
@@ -217,6 +218,8 @@ export class Feet {
     this.mv = null;
     this.vx = this.vz = 0;
     this.ph = 0;
+    this.gait = null; // gait.js: cadence and footfall
+    this.push = [0, 0]; // how she speeds up or brakes
     this.tuck = 0;
     this.curl = 0;
     this.pull = {};
@@ -240,7 +243,7 @@ export class Feet {
       const x = o.x - r.x,
         z = o.z - r.z,
         lx = x * c - z * s;
-      g = Math.min(g, 1 - ss(0.16, 0.55, (L[f][0] * 0.55 - lx) * d));
+      g = Math.min(g, 1 - ss(0.4, 1, (L[f][0] * 0.55 - lx) * d));
     }
     return g;
   }
@@ -273,10 +276,13 @@ export class Feet {
       if (from === 'walk' && o.sw && o.sw.gait && o.v) fly[f] = [...o.v];
     }
     const sp = Math.hypot(this.vx, this.vz),
-      r1 = { x: r.x, z: r.z, yaw: r.yaw + (r.yr || 0) / 3.5 };
+      r1 = { x: r.x, z: r.z, yaw: r.yaw + (r.yr || 0) / (from === 'walk' ? 9 : 3.5) };
+    let glide = 0;
     if (sp > 0.3) {
-      r1.x += this.vx * 0.27;
-      r1.z += this.vz * 0.27;
+      // she comes to rest over her front paws
+      glide = clamp(sp / 24, 0.15, 0.42);
+      r1.x += (this.vx * glide) / 2;
+      r1.z += (this.vz * glide) / 2;
     } else {
       const fit = (P) => {
         let dx = 0,
@@ -313,7 +319,7 @@ export class Feet {
         D = Math.hypot(w[0] - o.x, w[1] - o.z, rears && f[0] === 'f' ? 1 : from === 'scratch' ? o.y : 0);
       if (fly[f]) {
         const V = Math.hypot(fly[f][0], fly[f][2]),
-          T = clamp((2.2 * D) / Math.max(V, 0.5), 0.16, 0.34);
+          T = clamp((2.2 * D) / Math.max(V, 0.5), 0.13, 0.25);
         fly[f] = { x: o.x, y: o.y, z: o.z, r0: o.r, to: w, t: 0, T, lift: 0, r: r1.yaw, v: fly[f], sp: 1 };
       }
       const n =
@@ -358,6 +364,8 @@ export class Feet {
       z1: r1.z,
       vx: this.vx,
       vz: this.vz,
+      glide,
+      walked: from === 'walk',
       low,
       down: to === 'lie' && from === 'sit',
       list: list.map((q, i) => ({
@@ -541,6 +549,12 @@ export class Feet {
           h = k * (1 - k) * (1 - k) * m.d * (m.k1 ? m.k1 - m.k0 : 1);
         r.x = mix(m.x0, m.x1, e) + m.vx * h;
         r.z = mix(m.z0, m.z1, e) + m.vz * h;
+        if (m.glide) {
+          const u = Math.min(m.t / m.glide, 1),
+            g = m.glide * (u - (u * u) / 2);
+          r.x = mix(m.x0 + m.vx * g, m.x1, u);
+          r.z = mix(m.z0 + m.vz * g, m.z1, u);
+        }
         if (m.w) {
           r.yaw = m.w[0] + m.w[1] * e;
           r.yr = 0;
@@ -577,12 +591,25 @@ export class Feet {
       }
     } else if (walking) {
       const L = this.lay('walk'),
-        stance = (1 - SW) / rate,
-        sl = 1 - Math.exp(-dt * 26);
+        G = this.gait,
+        stance = (1 - G.sw) / rate,
+        quick = Math.max(1, rate / 1.17),
+        sl = 1 - Math.exp(-dt * 26 * quick);
       for (const f of FT) {
         const o = this.s[f],
-          c = (ph + OFF[f]) % 1,
-          q = K[f[0]];
+          q = K[f[0]],
+          want = warp((((ph + G.off[f]) % 1) + 1) % 1, G.sw),
+          front = f[0] === 'f';
+        // every paw keeps its own time: when the gait changes it hurries or lingers until it is in step, never back
+        if (o.c === undefined) o.c = want < 0.15 ? 0 : Math.max(want, SW);
+        else {
+          const go = dt * rate * (o.c < SW ? SW / G.sw : (1 - SW) / (1 - G.sw)),
+            off = want - o.c - go;
+          o.c = (o.c + go + clamp((off - Math.round(off)) * Math.min(1, dt * 16), -0.7 * go, 0.9 * go)) % 1;
+        }
+        // a leg at full stretch lets go of the floor before it is dragged along
+        if (!o.sw && o.c > 0.6 && this.pull[f] > (o.c > 0.88 ? 1.04 : 1.015)) o.c = 0;
+        const c = o.c;
         if (!(o.sw && o.sw.gait) && c < 0.1) {
           o.cy = 1;
           o.fx = o.x;
@@ -590,9 +617,14 @@ export class Feet {
           o.sw = { x: o.x, z: o.z, y: o.y, r0: o.r, gait: 1 };
         }
         if (o.cy) {
-          o.mt += (cyc(q.mt, c) - o.mt) * sl;
+          const big = 1 + 0.12 * G.t + (front ? 0.55 : 0.3) * G.r;
+          o.mt += (cyc(q.mt, c) * (1 + 0.15 * G.t + 0.2 * G.r) - o.mt) * sl;
           o.tp += (cyc(q.tp, c) - o.tp) * sl;
-          o.y += (cyc(q.y, c) - o.y) * sl;
+          o.y += (cyc(q.y, c) * big - o.y) * sl;
+        } else {
+          o.y *= Math.exp(-dt * 18);
+          o.mt *= Math.exp(-dt * 14);
+          o.tp *= Math.exp(-dt * 14);
         }
         if (o.sw && o.sw.gait) {
           if (c >= SW) {
@@ -600,27 +632,30 @@ export class Feet {
             continue;
           }
           const k = c / SW,
-            rem = (SW - c) / rate,
+            rem = ((SW - c) / SW) * (G.sw / rate),
             yw = r.yaw + r.yr * rem,
-            p = { x: r.x + this.vx * rem, z: r.z + this.vz * rem, yaw: yw + r.yr * stance * 0.35 },
-            w = this.at([L[f][0] * 0.55, 0, L[f][2]], p);
-          w[0] += this.vx * stance * 0.5;
-          w[1] += this.vz * stance * 0.5;
+            ax = this.push[0] * rem,
+            az = this.push[1] * rem,
+            p = { x: r.x + (this.vx + ax / 2) * rem, z: r.z + (this.vz + az / 2) * rem, yaw: yw + r.yr * stance * 0.5 },
+            // the faster, the nearer to one line; bounding, the hind paws come down outside the front ones
+            w = this.at([L[f][0] * mix(0.55, front ? 0.5 : 0.95, G.r), 0, L[f][2]], p);
+          w[0] += (this.vx + ax) * stance * 0.5;
+          w[1] += (this.vz + az) * stance * 0.5;
           if (f[0] === 'h') {
             const F = this.s['f' + f[1]];
             if (F.cy) {
               const X = F.fx - w[0],
                 Z = F.fz - w[1],
                 d = Math.hypot(X, Z);
-              if ((ph + OFF['f' + f[1]]) % 1 < 0.5) {
-                const z = 0.8 * ss(0.5, 0.2, d);
+              if (F.c < 0.48) {
+                const z = 0.8 * G.w * ss(0.5, 0.2, d);
                 w[0] += X * z;
                 w[1] += Z * z;
               }
             }
           }
           {
-            const q = 1 - Math.exp(-dt * 13),
+            const q = 1 - Math.exp(-dt * 13 * quick),
               u = o.sw;
             if (u.wx === undefined) {
               u.wx = w[0];
@@ -663,7 +698,7 @@ export class Feet {
           worst = [f, w];
         }
       }
-      if (worst && busy < 2) this.step(worst[0], worst[1], 0, 0.24, 0.1 + 0.1 * wd, r.yaw + r.yr * 0.16);
+      if (worst && busy < 2) this.step(worst[0], worst[1], 0, mix(0.24, 0.17, ss(0.8, 1.7, Math.abs(r.yr))), 0.1 + 0.1 * wd, r.yaw + r.yr * 0.16);
     }
     for (const f of FT) {
       const o = this.s[f],

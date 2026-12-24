@@ -22,6 +22,7 @@ const SHOTS: Record<PichaPlace, Shot> = {
 export function createFollow(picha: Picha, room: Room, cam: THREE.PerspectiveCamera) {
   let bound: PichaPlace | null = null;
   let hands = false;
+  let quick = 0;
   /** the view she left, to go back to */
   let home: { turn: number; pitch: number; far: number } | null = null;
   const v = [0, 0, 0, 0, 0, 0];
@@ -82,7 +83,10 @@ export function createFollow(picha: Picha, room: Room, cam: THREE.PerspectiveCam
       const h = dt / n;
       const x = [s.theta, s.phi, s.radius, target.x, target.y, target.z];
       const goal = [...to, at.x, at.y, at.z];
-      const pace = [1.1, 1.3, 1.1, 3.2, 2.2, 3.2];
+      // on the way there it has to keep up with a trot
+      quick += ((picha.pose === 'walk' ? 1 : 0) - quick) * (1 - Math.exp(-dt * 4));
+      const along = 3.2 + 3.8 * quick;
+      const pace = [1.5, 1.6, 1.4, along, 2.4, along];
       for (let i = 0; i < n; i++)
         for (let k = 0; k < 6; k++) {
           const w = pace[k];

@@ -4,6 +4,7 @@
 import { ss, mix, clamp } from './sculpt.js';
 import { keyed, eased, leapRate } from './feet.js';
 import { Den } from './den.js';
+import { HALT, PACE, PUSH, gaitOf, soft } from './gait.js';
 const Z6 = [0, 0, 0, 0, 0, 0];
 export const PD = {
   cu: 0,
@@ -293,7 +294,7 @@ const NEXT = {
   walk: ['stand', 'sit', 'crouch'],
   stretch: ['stand'],
   sit: ['stand', 'lie', 'crouch'],
-  crouch: ['sit', 'stand'],
+  crouch: ['sit', 'stand', 'walk'],
   land: ['crouch', 'sit'],
   leap: ['land'],
   lie: ['sit', 'loaf', 'knead', 'sleep'],
@@ -824,6 +825,11 @@ export class Life {
     this.lash = 0;
     this.toyT = 0;
     this.arch = 0;
+    this.v = 0; // how fast she goes, see gait.js
+    this.acc = 0;
+    this.legs = 1;
+    this.low = 0;
+    this.mood = 'walk';
     this.wake = 0;
     this.den = new Den(this);
     this.feet.clear = (x, z) => this.den.clear(x, z);
@@ -838,6 +844,10 @@ export class Life {
   // a plan is a list: pose names and act names, played in order
   plan(list, user) {
     if (this.den.hold(() => this.plan(list, user), list)) return;
+    this.halt = null;
+    // at a run she has to brake first
+    if (this.st.name === 'walk' && this.v > 5) return void (this.halt = () => this.plan(list, user));
+    this.mood = 'walk';
     this.queue = [...list];
     this.act = null;
     this.way = null;
@@ -882,13 +892,21 @@ export class Life {
   go(n) {
     this.pose(n);
   }
-  walkTo(x, z, then = []) {
-    if (this.den.hold(() => this.walkTo(x, z, then))) return;
+  walkTo(x, z, then = [], mood = 'walk') {
+    if (this.den.hold(() => this.walkTo(x, z, then, mood))) return;
+    this.halt = null;
+    this.setOff(mood);
     this.via = null;
     this.queue = then;
     this.act = null;
     this.way = [x, z];
     if (this.st.name !== 'walk') this.pose('walk');
+  }
+  /** the gait and the speed for this trip; no two are quite the same */
+  setOff(mood) {
+    this.mood = mood;
+    this.pace = PACE[mood] * (0.9 + 0.2 * this.R());
+    if (this.st.name !== 'walk') [this.gt, this.gr] = [mood === 'trot' ? 1 : 0, mood === 'run' ? 1 : 0];
   }
   spot() {
     const a = this.R() * 6.283,
@@ -913,7 +931,10 @@ export class Life {
     this.dwell = 7 + this.R() * 9;
     const own = this.den.think(n);
     if (own) return typeof own === 'string' ? this.plan([own]) : own();
-    const stroll = () => this.walkTo(...this.spot(), [this.R() < 0.7 ? 'sit' : 'loaf']);
+    const stroll = () => {
+      const m = this.R();
+      this.walkTo(...this.spot(), [m % 0.1 < 0.035 ? 'stand' : this.R() < 0.75 ? 'sit' : 'loaf'], m < 0.4 ? 'stroll' : m < 0.85 ? 'walk' : 'trot');
+    };
     if (n === 'sleep') {
       this.dwell = 5;
       return pick(
@@ -929,13 +950,13 @@ export class Life {
     if (n === 'sit')
       return pick(
         [3, P('groom')],
-        [3.5, stroll],
+        [6, stroll],
         [2, P('loaf')],
         [1.5, P('yawn', 'lie')],
         [1, P('crouch', 'wiggle', 'pounce', 'sit')],
       );
     if (n === 'stand' || n === 'walk' || n === 'stretch')
-      return pick([3, P('sit')], [1.5, stroll], [1, P('stretch', 'sit')]);
+      return pick([3, P('sit')], [4, stroll], [1, P('stretch', 'sit')]);
     if (n === 'crouch' || n === 'land') return pick([2, P('wiggle', 'pounce', 'sit')], [2, P('sit')]);
     if (n === 'knead') return pick([1, P('loaf')], [1, P('sleep')]);
     return pick(
@@ -984,62 +1005,14 @@ export class Life {
       }
     }
     // walking somewhere: the feet and the ground agree on speed
-    let sp = 0;
     if (st.name !== 'walk') {
-      r.yr *= Math.exp(-dt * 3.5);
+      // the last of a turn runs out as her weight settles
+      r.yr *= Math.exp(-dt * (this.feet.mv?.walked ? 9 : 3.5));
       r.yaw += r.yr * dt;
       this.feet.vx = this.feet.vz = 0;
-    } else {
-      if (!this.way) this.way = this.spot();
-      const [tx, tz] = this.way,
-        dx = tx - r.x,
-        dz = tz - r.z,
-        d = Math.hypot(dx, dz),
-        w = wrap(Math.atan2(dx, dz) - r.yaw);
-      const yr = clamp(w * 1.7, -0.68, 0.68) * this.feet.give(Math.sign(w));
-      r.yr += (yr - r.yr) * (1 - Math.exp(-dt * (Math.abs(yr) < Math.abs(r.yr) ? 6 : 2.6)));
-      // she slows down in time for her furniture
-      const slow = this.den.goal && !this.via ? this.near - 0.7 : 0;
-      sp = st.walk * mix(1, 0.3, ss(0.45, 1.4, Math.abs(w))) * mix(0.42, 1, ss(1 + slow, 3 + slow, d));
-      r.yaw += r.yr * dt * st.walk;
-      const vx = Math.sin(r.yaw) * sp * this.gait,
-        vz = Math.cos(r.yaw) * sp * this.gait;
-      this.feet.vx = vx;
-      this.feet.vz = vz;
-      r.x += vx * dt;
-      r.z += vz * dt;
-      this.wt = (this.wt || 0) + dt;
-      // Sent somewhere, or hunting: she stops a set distance short, and turns on the spot rather than circle
-      // what she came for or step off the rug.
-      if (this.via && d < 1.5) {
-        // round the corner first, then on to what she came for
-        this.way = this.via.shift() || this.way;
-        if (!this.via.length) this.via = null;
-        this.errandWay = this.way;
-        return void (this.sp = sp);
-      }
-      const sent = this.way === this.errandWay;
-      if (sent || (this.toy && this.hunting)) {
-        const there = sent && d < this.near + 0.1;
-        if (there && Math.abs(w) < 0.22) this.wt = 99;
-        else if (there || (Math.abs(w) > 0.22 && this.atEdge())) {
-          r.x -= vx * dt;
-          r.z -= vz * dt;
-          this.feet.vx = this.feet.vz = 0;
-        }
-      }
-      if (d < 1 || this.wt > 16) {
-        this.wt = 0;
-        this.way = null;
-        if (this.queue.length || (this.auto && this.idle > 0)) {
-          const q = this.queue.length ? this.queue : ['sit'];
-          this.queue = q;
-          this.idle = Math.min(this.idle, 0);
-          this.next();
-        }
-      }
-    }
-    this.sp = sp;
+      this.v = this.acc = 0;
+      this.low *= Math.exp(-dt * 5);
+    } else if (this.tread(dt, o.calm)) return;
     if (o.calm) return;
     if (this.toy && this.den.perch) {
       if (!this.busy()) this.den.leave(() => {});
@@ -1058,6 +1031,117 @@ export class Life {
     ) {
       this.idle = 0;
       this.think();
+    }
+  }
+  /** One moment of going somewhere: how fast, which way, in which gait. True if she is only rounding a corner. */
+  tread(dt, calm) {
+    const r = this.root,
+      G = this.legs,
+      sent = this.way && this.way === this.errandWay,
+      hunting = !!(this.toy && this.hunting && !calm && !this.queue.length),
+      prowl = hunting && this.prowl > 0;
+    if (!this.way) {
+      // out for a walk with no aim: on to somewhere ahead of her rather than about turn
+      let best = -9;
+      for (let i = 0; i < 6; i++) {
+        const q = this.spot(),
+          l = Math.hypot(q[0] - r.x, q[1] - r.z),
+          s = Math.min(l, 4) - 1.6 * Math.abs(wrap(Math.atan2(q[0] - r.x, q[1] - r.z) - r.yaw));
+        if (s > best) [best, this.way] = [s, q];
+      }
+      this.setOff(this.mood);
+    }
+    const [tx, tz] = this.way,
+      dx = tx - r.x,
+      dz = tz - r.z,
+      d = Math.hypot(dx, dz),
+      w = d < 0.3 ? 0 : wrap(Math.atan2(dx, dz) - r.yaw),
+      a = Math.abs(w),
+      mood = calm ? 'calm' : prowl ? 'stalk' : this.mood,
+      gear = mood === 'run' ? 2 : mood === 'trot' ? 1 : 0,
+      brake = PUSH.down[Math.max(gear, this.v > 13 ? 2 : this.v > 8 ? 1 : 0)] * 0.72,
+      reach = (s, v = HALT) => Math.sqrt(v * v + 2 * brake * Math.max(0, s - this.v * 0.05));
+    // how far there is to go: she stops short of what she came for, and not at all if she is only out for a walk
+    const near = sent ? this.near : hunting ? this.stop : 0.4,
+      on = !sent && !hunting && !this.queue.length && !(this.auto && this.idle > 0),
+      there = d < near + 0.12 && !this.via;
+    let v = (calm ? PACE.calm : prowl ? PACE.stalk : this.pace || PACE[mood]);
+    if (this.via) {
+      // she slows for the corner as much as it is one
+      const c = this.via[0],
+        bend = Math.abs(wrap(Math.atan2(c[0] - tx, c[1] - tz) - Math.atan2(dx, dz)));
+      v = Math.min(v, reach(d - 1.5, mix(12, 5, ss(0.2, 1.3, bend))));
+    }
+    else if (!on) v = Math.min(v, reach(d - near));
+    // no tighter a bend than she can hold; what lies behind her she turns to first
+    const most = Math.min(PUSH.turn, PUSH.grip / Math.max(this.v, 1)) * (calm ? 0.5 : prowl ? 0.6 : 1);
+    if (a > 0.1) v = Math.min(v, Math.max(0.8, (0.85 * most * d) / (2 * Math.sin(Math.min(a, 1.57)))));
+    if (a > 1.1) v = Math.min(v, mix(3, 0.6, ss(1.1, 1.9, a)));
+    // the rug is where she plays: she does not shoot off the edge of it
+    if (hunting) {
+      const x = r.x,
+        z = r.z - 0.6,
+        s = Math.sin(r.yaw),
+        c = Math.cos(r.yaw),
+        b = x * s + z * c,
+        q = b * b + 4.1 * 4.1 - x * x - z * z;
+      v = Math.min(v, q <= 0 ? (b > 0 ? 0 : 6) : reach(Math.sqrt(q) - b, 0));
+    }
+    if (this.halt || there) v = 0;
+    const was = this.v;
+    // the push builds up over a step, it is not there at once
+    const force = Math.max(12, Math.abs(this.acc)) + 520 * dt;
+    this.v += clamp(v - was, -Math.min(brake / 0.72, force) * dt, Math.min(PUSH.up[gear], force) * dt);
+    this.acc += ((this.v - was) / Math.max(dt, 0.001) - this.acc) * (1 - Math.exp(-dt * 14));
+    // turning or creeping along she walks, whatever she is up to
+    const kind = this.v < 4 && v < 5 ? 0 : gear,
+      ease = 1 - Math.exp(-dt * 11);
+    this.gt = (this.gt || 0) + ((kind === 1 ? 1 : 0) - (this.gt || 0)) * ease;
+    this.gr = (this.gr || 0) + ((kind === 2 ? 1 : 0) - (this.gr || 0)) * ease;
+    this.low += ((prowl ? 1 : 0) - this.low) * (1 - Math.exp(-dt * 6));
+    if (prowl) this.prowl -= dt;
+    const aim = clamp(w * 4.2, -most, most),
+      yr = aim * mix(0.35, 1, this.feet.give(Math.sign(w)));
+    r.yr += clamp((yr - r.yr) * (1 - Math.exp(-dt * 14)), -19 * dt, 19 * dt);
+    r.yaw += r.yr * dt;
+    // turning on the spot her haunches stay where they are and her chest swings round them
+    const sp = this.v * G,
+      side = 0.55 * G * r.yr * ss(4, 0.5, this.v),
+      vx = Math.sin(r.yaw) * sp + Math.cos(r.yaw) * side,
+      vz = Math.cos(r.yaw) * sp - Math.sin(r.yaw) * side;
+    this.feet.vx = vx;
+    this.feet.vz = vz;
+    this.feet.gait = gaitOf(this.v, aim, this.gt, this.gr, v);
+    this.feet.push = [Math.sin(r.yaw) * this.acc * G, Math.cos(r.yaw) * this.acc * G];
+    r.x += vx * dt;
+    r.z += vz * dt;
+    this.wt = (this.wt || 0) + dt;
+    if (this.halt) {
+      if (this.v < 3) {
+        const f = this.halt;
+        this.halt = null;
+        f();
+      }
+      return;
+    }
+    if (this.via && d < 1.5) {
+      // round the corner first, then on to what she came for
+      this.way = this.via.shift() || this.way;
+      if (!this.via.length) this.via = null;
+      this.errandWay = this.way;
+      return true;
+    }
+    // she arrives facing it
+    if (sent && there && a < 0.25 && this.v < 3) this.wt = 99;
+    if ((!sent && !hunting && d < (on ? 1 : near + 0.12)) || this.wt > 16) {
+      this.wt = 0;
+      this.way = null;
+      if (this.queue.length || (this.auto && this.idle > 0)) {
+        const q = this.queue.length ? this.queue : ['sit'];
+        this.queue = q;
+        this.idle = Math.min(this.idle, 0);
+        this.next();
+      }
     }
   }
   play(dt, settled) {
@@ -1085,7 +1169,8 @@ export class Life {
       return;
     }
     if (Math.abs(w) > 0.25 && d > 0.8) {
-      r.yr += (clamp(w * 1.4, -0.8, 0.8) - r.yr) * (1 - Math.exp(-dt * 7));
+      const m = st.name === 'sit' ? 1 : 1.7;
+      r.yr += (clamp(w * 2, -m, m) - r.yr) * (1 - Math.exp(-dt * 7));
     }
     if (settled && d > 2.1 && t.y < 1.1 && Math.abs(w) < 0.35 && this.gone <= 0 && this.toyT > 1.6) {
       this.toyT = 0;
@@ -1110,7 +1195,8 @@ export class Life {
   /** Walk to a spot, stop `near` short of it, then do `then`. */
   errand(x, z, near, then) {
     if (this.den.hold(() => this.errand(x, z, near, then))) return;
-    this.walkTo(x, z, then);
+    // called, or off to her things, she trots; for a treat she may well run
+    this.walkTo(x, z, then, then.includes('sniff') && this.R() < 0.45 ? 'run' : 'trot');
     this.errandWay = this.way;
     this.errandAt = [x, z];
     this.near = near;
@@ -1138,22 +1224,29 @@ export class Life {
       this.wt = 0;
       this.toyT += dt;
       // near enough to stalk, or nowhere left to go
-      if (st.name === 'walk' && st.k === 1 && w < 0.5 && (d < 3.1 || this.atEdge())) {
+      if (st.name === 'walk' && st.k === 1 && (w < 0.5 || d < 1.2) && this.v < 4 && (d < this.stop + 0.3 || (this.atEdge() && this.v < 1))) {
         this.way = null;
         this.pose('crouch');
         this.toyT = 0.4;
       }
       return;
     }
+    // off again as soon as it moves, even half-way down into a crouch
+    const ready = settled || (st.name === 'crouch' && st.k > 0.4 && !this.feet.mv?.list.some((q) => !q.on) && !Object.values(this.feet.s).some((f) => f.sw));
     if (
-      settled &&
-      this.toyT > 0.9 &&
+      ready &&
+      this.toyT > 0.6 &&
       (d > 4.3 || (w > 1.3 && d > 1.6)) &&
       Math.hypot(this.toy.x, this.toy.z - 0.6) < 4.6
     ) {
       this.toyT = 0;
       this.way = [this.toy.x, this.toy.z];
       this.wt = 0;
+      this.setOff('run');
+      // now and then she creeps up on it first; and either pounces or gets close enough to hit it
+      this.prowl = d > 4 && w < 1 && this.R() < 0.45 ? 0.6 + 0.8 * this.R() : 0;
+      this.low = this.prowl ? 1 : 0;
+      this.stop = this.R() < 0.6 ? 2.9 : 2.05;
       this.pose('walk');
       return;
     }
@@ -1183,11 +1276,9 @@ export class Life {
       a = this.act;
     const L = this.love,
       z = this.zone;
-    this.bend =
-      (this.bend || 0) +
-      ((st.name === 'walk' ? this.root.yr * st.walk : 0) - (this.bend || 0)) * (1 - Math.exp(-o.dt * 3));
-    P.cu += clamp(this.bend * 0.3, -0.32, 0.32);
-    P.hy += this.bend * 0.22;
+    this.bend = soft((this.weight ??= {}), 'bend', st.name === 'walk' ? this.root.yr * st.walk : 0, 11, o.dt);
+    P.cu += 0.45 * Math.tanh(this.bend * 0.6);
+    P.hy += 0.48 * Math.tanh(this.bend * 0.46);
     this.kw = clamp((this.kw || 0) + (st.name === 'knead' && st.k > 0.6 ? 1.6 : -2.2) * o.dt);
     if (this.kw > 0) {
       const k = ss(0, 1, this.kw);

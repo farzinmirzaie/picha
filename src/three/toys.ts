@@ -277,14 +277,15 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
       if (dotOn) {
         dotAlone += dt;
         if (dotAlone > 2.5 && !o.reduced) {
-          // left alone, the dot has ideas of its own: it darts, waits, and darts again
-          const k = Math.floor(clock / 1.9);
+          // left alone, the dot has ideas of its own: it darts, waits, and darts again,
+          // now after a moment and now after long enough for her to pounce
+          const k = Math.floor((Math.floor(clock / 1.5) * 2) / 3);
           const a = k * 2.4;
           const r = 1.6 + 2.4 * Math.abs(Math.sin(k * 1.7));
           dotAim.set(RUG.x + Math.sin(a) * r, 0.06, RUG.z + 0.8 + Math.cos(a) * r);
           onRug(dotAim, 3.8);
         }
-        dot.lerp(dotAim, 1 - Math.exp(-dt * (dotAlone > 2.5 ? 4 : 22)));
+        dot.lerp(dotAim, 1 - Math.exp(-dt * (dotAlone > 2.5 ? 6 : 22)));
         const shake = 0.02;
         u.set(dot.x + Math.sin(clock * 31) * shake, dot.z + Math.cos(clock * 27) * shake, 1);
       } else u.z = Math.max(0, u.z - dt * 8);

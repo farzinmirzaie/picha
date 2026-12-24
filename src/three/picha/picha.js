@@ -13,6 +13,7 @@ import * as S from './sculpt.js';
 import * as Gr from './growth.js';
 import { unpackBody, unpackBust } from './assets.js';
 import { PAD_VS, PAD_FS } from './pads.js';
+import { FIRST, carry, gaitOf } from './gait.js';
 import { Life, Purr, addPoses, route, wrap, stageOf, staged } from './life.js';
 import { Feet, FT } from './feet.js';
 import { degree, gather, settle, toward } from './relax.js';
@@ -816,7 +817,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       const q = [p.x, p.y, p.z];
       if (this.p && h > 0)
         for (let k = 0; k < 3; k++) {
-          const v = clamp((q[k] - this.p[k]) / h, -9, 9),
+          const v = clamp((q[k] - this.p[k]) / h, -30, 30),
             a = clamp((v - this.v[k]) / h, -45, 45);
           this.a[k] += (a - this.a[k]) * 0.5;
           this.v[k] = v;
@@ -901,7 +902,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     const h = Math.min(dt, 0.033);
     // effort: a leap leaves her breathing fast for a while
     PH.ex +=
-      ((st.name === 'leap' ? 1.6 : st.walk * 0.22) - PH.ex) *
+      ((st.name === 'leap' ? 1.6 : st.walk * (0.22 + 0.6 * (feetC.gait?.r || 0))) - PH.ex) *
       (1 - Math.exp(-h * (st.name === 'leap' ? 3.2 : 0.13)));
     PH.ex = clamp(PH.ex);
     PH.br += h * (mix(2.1, 1.45, ss(1.2, 1.5, P.bz)) + PH.ex * 3.6);
@@ -1002,7 +1003,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       feet = rawFeet(P);
     const h = ID.hips;
     const hk = mix(1, bind[h].y / bind0[h].y, ss(0.7, 2, P.hip[1]));
-    const C_ = (o, k = 1) => Math.cos((ph - o) * TAU * k) * w;
+    const C_ = (o, k = 1) => Math.cos((ph - o) * TAU * k) * w * (st.sway ?? 1);
     // hips drop on the side whose leg is in the air and swing forward with it; the shoulders do the same a quarter stride later
     wp[h].set(P.hip[0] - 0.06 * C_(0.18), P.hip[1] * hk + 0.028 * C_(0.18, 2), P.hip[2] * Gr.G.B);
     const roll = -0.085 * C_(0.18) + P.ro,
@@ -1228,7 +1229,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       let hd =
         -(h0 * ss(0, 0.25, s) + h1 * Math.pow(s, 0.9)) +
         wv * (0.05 + 0.24 * s * s) * (P.hip[1] < 1.2 ? 0.55 : 1) +
-        0.17 * Math.sin(ph * TAU + 1 - s * 2.2) * Math.sqrt(s) * w +
+        0.17 * Math.sin(ph * TAU + 1 - s * 2.2) * Math.sqrt(s) * w * (st.sway ?? 1) +
         P.ta * (Math.sin(t * 7.5 - s * 3.2) * (0.18 + 0.75 * s * s));
       let el =
         mix(e0, 1.25, P.tup || 0) * (0.62 + 0.38 * ss(-0.02, 0.36, s)) +
@@ -1312,13 +1313,15 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     if (!POSES[n]) return;
     const f = st.name;
     if (n === 'walk') {
-      d = 0.7;
-      st.walk = Math.max(st.walk, 0.2);
+      d = life.mood === 'run' ? 0.28 : 0.42;
+      st.walk = Math.max(st.walk, 0.05);
       feetC.mv = null;
-      st.ph = st.src && st.name === 'stand' && st.k < 1 ? 0.94 : 0.84;
+      st.ph = f === 'crouch' ? FIRST.spring : (FIRST[life.mood] ?? FIRST.walk);
+      feetC.gait = gaitOf(0, 0, life.mood === 'trot' ? 1 : 0, life.mood === 'run' ? 1 : 0);
       for (const q of FT) {
         feetC.s[q].sw = null;
         feetC.s[q].cy = 0;
+        feetC.s[q].c = undefined;
       }
     } else if (!still) {
       const sg = stageOf(f, n);
@@ -4330,14 +4333,13 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       st.from && st.k < 1 ? (sg ? staged(st.from, st.to, st.k, sg) : lerpP(st.from, st.to, e)) : clone(st.to);
     st.cur = clone(P);
     const wt = st.name === 'walk' ? 1 : 0;
-    st.walk += (wt - st.walk) * (1 - Math.exp(-dt * (wt ? 3.4 : 3)));
+    st.walk += (wt - st.walk) * (1 - Math.exp(-dt * (wt ? 9 : 5)));
     if (st.walk < 0.004) st.walk = wt ? 0.005 : 0;
-    const rate =
-      1.17 * mix(0.68, 1, ss(0.1, 0.95, life.sp || 0)) * (1 + 0.4 * Math.min(1, Math.abs(RT.yr || 0)));
+    const rate = feetC.gait?.rate ?? 1.2;
     st.ph = (st.ph + dt * rate * (wt || st.walk)) % 1;
     const calm = reduce || layerName !== 'coat';
     life.toy = toy;
-    life.gait = 2.7 * Gr.G.L;
+    life.legs = Gr.G.L;
     const rx = RT.x,
       rz = RT.z,
       ry = RT.yaw;
@@ -4347,6 +4349,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     }
     {
       const w0 = life.overlay(P, t, { dt, br: PH.br, hit: hitL, toyL: toy ? toL(toy) : null });
+      carry(P, life, st, dt);
       ease(P, dt);
       grip(w0, dt);
     }

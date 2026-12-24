@@ -139,7 +139,7 @@ export class Den {
     return true;
   }
   /**
-   * Someone asks for something. Returns true if it has to wait: mid-air she finishes the jump first, and from the
+   * Someone asks for something. Returns true if it has to wait: mid-air she finishes the jump (or the pounce) first, and from the
    * throne she gets down first, unless it is something she can do up there.
    */
   hold(ask, list) {
@@ -148,7 +148,7 @@ export class Den {
       a = L.act,
       turning = (o) => o && o.n === 'turn';
     if (
-      (a && a.n === 'hop' && a.t > 0) ||
+      (a && ((a.n === 'hop' && a.t > 0) || (a.n === 'pounce' && a.t > 0.15))) ||
       (this.perch && (turning(a) || L.queue.some((q) => q && q.act === 'turn')))
     ) {
       this.after = ask;
@@ -279,7 +279,7 @@ export class Den {
       let w = wrap(a.to - r.yaw);
       if (Math.abs(w) > 1.6) w = Math.abs(w) * a.s;
       a.w = w;
-      r.yr += (clamp(w * 1.7, -1, 1) * 1.15 * ss(0, 0.5, a.t) - r.yr) * (1 - Math.exp(-dt * 7));
+      r.yr += (clamp(w * 1.7, -1, 1) * (this.perch ? 1.15 : 1.9) * ss(0, 0.5, a.t) - r.yr) * (1 - Math.exp(-dt * 7));
       if (this.perch) {
         // round on the spot, all four paws on the cushion
         const t = this.places.throne,
