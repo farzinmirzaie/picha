@@ -315,6 +315,10 @@ the client writes via the PIN-gated `save_push_subscription` /
   in the files.
 - **Head size is an estimate** (`HEAD0` in growth.js, 8.3 cm, fitted to her
   photos); everything else follows the measured numbers.
+- **The yawn** has three owners: `YAWN` in `life.js` (timing, and `P.jw` = how far
+  the jaw is open, 0..1), the `uSq` uniform (squeezed eyes, folded ears, whiskers)
+  and `JAW` in `picha.js` (one hinge shared by skin, fur and the inside of the
+  mouth). The mouth must stay hidden on the anatomy layers (`layerName`).
 - **Her size is live**: the page passes the latest weight + measurements from
   the ledgers to `measure()`, so logging them resizes her on the next build.
 - **Coat is pure white, no collar** (owner's call: yellow in her photos was

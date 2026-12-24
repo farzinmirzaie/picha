@@ -272,12 +272,14 @@ export async function createStage(o: StageOptions) {
       return { at, to: at.clone().add(turned(1, -9.6, 1.2).multiplyScalar(back())) };
     }
     const pose = heading;
-    const c = CENTRE[pose] ?? [0, 1.75, -0.75];
+    // on a wide screen height is what runs out, and her tail stands taller than she does
+    const tall = !CENTRE[pose] && cam.aspect > 1;
+    const c = CENTRE[pose] ?? [0, tall ? 2.2 : 1.75, -0.75];
     const at = v3(picha.toWorld(c));
     if (pose === 'sleep') return { at, to: at.clone().add(turned(9.4, 3.6, -3.4).multiplyScalar(back())) };
     const low = ['lie', 'crouch', 'loaf', 'knead'].includes(pose);
     const r =
-      (low ? 13.4 : pose === 'sit' ? 12.6 : 15.4) * Math.max(1, Math.sqrt(picha.size.B * picha.size.L));
+      (low ? 13.4 : pose === 'sit' ? 12.6 : tall ? 17 : 15.4) * Math.max(1, Math.sqrt(picha.size.B * picha.size.L));
     return { at, to: at.clone().add(turned(r * 0.5, r * 0.2, r * 0.85).multiplyScalar(back())) };
   };
   const look = (k: StageView, now = false) => {

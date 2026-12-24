@@ -184,12 +184,17 @@ export async function createPicha({
       y *= (1 + 0.13 * t ** 3 + 0.12 * u ** 3) * (y > 0 ? 1.02 + 0.05 * t : 1);
       return Math.hypot(x / (x < 0 ? 0.83 : 0.79), y / 0.645);
     };
+  // eyes screwed up tight: a short dark crease, thick at its inner end, a fold above and below it, and wrinkles running back from the nose
+  const SQZ = `if(uSqz>.01){float k=uSqz,cx=smoothstep(-1.0,-.72,g.x)*smoothstep(.45,-.1,g.x),cy=g.y+.10+.06*g.x;
+   o=mix(o,vec3(.10,.05,.045),k*cx*exp(-pow(cy/mix(.19,.09,smoothstep(-.8,.3,g.x)),2.)));
+   o*=1.-k*.17*(smoothstep(-1.2,-.7,g.x)*smoothstep(1.1,.5,g.x)*(exp(-pow((cy-.30-.10*g.x)/.10,2.))+exp(-pow((cy+.30+.12*g.x)/.08,2.))));
+   vec2 n=vec2(abs(P.x-498.),P.y-712.);float f=(n.y+.10*n.x+.0016*n.x*n.x)/17.;o*=1.-k*.30*smoothstep(26.,42.,n.x)*smoothstep(150.,70.,n.x)*smoothstep(-2.6,-1.6,f)*smoothstep(2.4,1.4,f)*pow(.5+.5*cos(f*6.283),3.);}`;
   const EBT =
     EYL +
-    `uniform sampler2D uBust,uLidT;uniform float uLid;vec3 face(vec2 uv){vec3 o=texture2D(uBust,uv).rgb;{float d=dot(o-texture2D(uBust,uv,3.6).rgb,vec3(.3,.6,.1));o*=1.+clamp(d*1.2,-.28,.10);vec2 p=vec2(abs(uv.x*1019.-500.),(1.-uv.y)*1359.)-vec2(66.,650.),e=vec2(-17.,62.);float t=clamp(dot(p,e)/dot(e,e),0.,1.);o*=1.-vec3(.42,.47,.47)*exp(-dot(p-e*t,p-e*t)/mix(70.,30.,t))*(1.-t*.75);}// tear line, dark at the inner corner
+    `uniform sampler2D uBust,uLidT;uniform float uLid;uniform vec4 uSq;\n#define uSqz uSq.x\nvec3 face(vec2 uv){vec3 o=texture2D(uBust,uv).rgb;{float d=dot(o-texture2D(uBust,uv,3.6).rgb,vec3(.3,.6,.1));o*=1.+clamp(d*1.2,-.28,.10);vec2 p=vec2(abs(uv.x*1019.-500.),(1.-uv.y)*1359.)-vec2(66.,650.),e=vec2(-17.,62.);float t=clamp(dot(p,e)/dot(e,e),0.,1.);o*=1.-vec3(.42,.47,.47)*exp(-dot(p-e*t,p-e*t)/mix(70.,30.,t))*(1.-t*.75);}// tear line, dark at the inner corner
    if(uLid>.985)return o;vec2 P=vec2(uv.x*1019.,(1.-uv.y)*1359.);vec2 q=(P-vec2(250.,520.))/vec2(500.,240.);if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return o;
- float cd=1.-uLid;vec3 c=mix(texture2D(uLidT,vec2(q.x,1.-min(q.y,.996)*.5)).rgb,texture2D(uLidT,vec2(q.x,.498-q.y*.496)).rgb,smoothstep(.62,1.,cd));o=mix(o,c,smoothstep(.08,.30,cd)*smoothstep(26.,50.,abs(P.x-496.))*smoothstep(0.,.10,min(q.x,1.-q.x))*smoothstep(0.,.14,min(q.y,1.-q.y)));float sd=1.;vec2 p=(P-(sd<0.?vec2(391.,622.):vec2(611.,619.)))/60.3;p=vec2(p.x*sd,-p.y);vec2 g=mat2(.874,-.486,.486,.874)*p;float a=clamp(g.x/.788,-1.,1.),ar=sqrt(1.-a*a),up=min(ar*.634,ar*mix(-.30,.634,uLid)-(a*1.85-.44)*ar*uLid*(1.-uLid)),w=.030+.022*(1.-a*a);
- float t=smoothstep(1.02,.55,abs(g.x/.80))*smoothstep(0.,.3,cd)*mix(.8,1.,smoothstep(1.,.72,cd));o=mix(o,vec3(.17,.095,.085),exp(-pow((g.y-up)/w,2.))*t*.85);o*=1.-.16*t*exp(-pow((g.y-up-.02)/.16,2.));return o;}`;
+   float cd=1.-uLid;vec3 c=mix(texture2D(uLidT,vec2(q.x,1.-min(q.y,.996)*.5)).rgb,texture2D(uLidT,vec2(q.x,.498-q.y*.496)).rgb,smoothstep(.62,1.,cd));o=mix(o,c,smoothstep(.08,.30,cd)*smoothstep(26.,50.,abs(P.x-496.))*smoothstep(0.,.10,min(q.x,1.-q.x))*smoothstep(0.,.14,min(q.y,1.-q.y)));float sd=1.;vec2 p=(P-(sd<0.?vec2(391.,622.):vec2(611.,619.)))/60.3;p=vec2(p.x*sd,-p.y);vec2 g=mat2(.874,-.486,.486,.874)*p;float a=clamp(g.x/.788,-1.,1.),ar=sqrt(1.-a*a),up=min(ar*.634,ar*mix(mix(-.30,-.10,uSqz),.634,uLid)-(a*1.85-.44)*ar*uLid*(1.-uLid)),w=.030+.022*(1.-a*a);
+   float t=smoothstep(1.02,.55,abs(g.x/.80))*smoothstep(0.,.3,cd)*mix(.8,1.,smoothstep(1.,.72,cd));o=mix(o,vec3(.17,.095,.085),exp(-pow((g.y-up)/w,2.))*t*.85);o*=1.-.16*t*exp(-pow((g.y-up-.02)/.16,2.));${SQZ}return o;}`;
   const U = {
     uSoft: { value: 0 },
     uRo: { value: new THREE.Vector4() },
@@ -206,8 +211,10 @@ export async function createPicha({
     uFace: { value: faceT },
     uCoat: { value: 1 },
     uJaw: { value: 0 },
+    uJH: { value: new V() },
     uLid: { value: 1 },
     uLidT: { value: lidT },
+    uSq: { value: new THREE.Vector4() },
     uKC: { value: new V(1, 1, 1) },
     uAC: { value: new V(1, 1, 1) },
     uEve: { value: 0 },
@@ -218,20 +225,39 @@ export async function createPicha({
     uSh: { value: sh.depthTexture },
     uSM: { value: new THREE.Matrix4().multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse) },
   };
-  const SKIN = `
-uniform float uT;uniform highp sampler2D uBT;
-float mus(float f){int i=int(f+.5);return texelFetch(uBT,ivec2(${NB * 3}+i/4,0),0)[i%4];}
-attribute vec4 si,sw,mu;
-mat4 skM(){vec4 a=vec4(0.),b=a,c=a;for(int k=0;k<4;k++){int i=int(si[k]+.5)*3;a+=texelFetch(uBT,ivec2(i,0),0)*sw[k];b+=texelFetch(uBT,ivec2(i+1,0),0)*sw[k];c+=texelFetch(uBT,ivec2(i+2,0),0)*sw[k];}return transpose(mat4(a,b,c,vec4(0,0,0,1)));}
-uniform vec4 uEar;uniform float uJaw;
-vec3 jawP(vec3 p){if(uJaw<.004)return p;vec3 h=p-vec3(0.,.62,1.55);float ax=abs(h.x),ys=2.272-.30*ax;float w=smoothstep(.004,-.012,h.y-ys)*smoothstep(.21,.12,ax)*smoothstep(.40,.62,h.z)*smoothstep(1.96,2.17,h.y);float a=uJaw*.60*w;vec2 q=h.yz-vec2(2.33,.40);q=vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a));float up=uJaw*.022*smoothstep(-.012,.004,h.y-ys)*smoothstep(.16,.02,h.y-ys)*smoothstep(.24,.05,ax)*smoothstep(.5,.7,h.z);h.yz=q+vec2(2.33+up,.40);return h+vec3(0.,.62,1.55);}
-vec3 jig(vec3 q){return texelFetch(uBT,ivec2(${NB * 3},1),0).xyz*smoothstep(1.85,1.45,q.y)*smoothstep(-1.35,-.8,q.z)*smoothstep(.55,.05,q.z)*smoothstep(.46,.26,abs(q.x));}
-  vec2 earA(vec3 p){return (p.x>0.?uEar.xy:uEar.zw)*smoothstep(2.82,3.02,p.y-.62+abs(p.x)*.12)*smoothstep(.03,.24,abs(p.x));}
-  vec3 earR(vec3 q,vec2 a){q.yz=mat2(cos(a.x),sin(a.x),-sin(a.x),cos(a.x))*q.yz;q.xz=mat2(cos(a.y),-sin(a.y),sin(a.y),cos(a.y))*q.xz;return q;}
-  vec2 earN(vec3 p){return earA(p)*max(smoothstep(3.55,3.72,p.y),smoothstep(1.98,1.84,p.z));}
-  vec3 earP(vec3 p){vec2 a=earA(p);vec3 c=vec3(sign(p.x)*.40,3.46,1.72);return c+earR(p-c,a);}
-float bulge(){return mus(mu.x)*mu.y+mus(mu.z)*mu.w;}
-`;
+  const JA = 0.93,
+    JH = [2.34, 0.16],
+    LX = 0.242; // swing of the jaw wide open, its hinge (up, forward) and the corner of her mouth (sideways)
+  // her jaw: skin, fur and the inside of the mouth all swing round the same hinge (uJH: up, forward, corner sideways).
+  // q: share of the swing, lift, how near the lips, how much of the share belongs to the gap. A small gap opens in front first, the corners follow
+  const JAW = `uniform float uJaw;uniform vec3 uJH;
+  vec3 jawR(vec3 v,float k){float a=uJaw*${JA}*k,c=cos(a),s=sin(a);return vec3(v.x,v.y*c-v.z*s,v.y*s+v.z*c);}
+  float jawK(vec3 p,vec4 q){float s=abs(p.x)/uJH.z,c=mix(.72,1.,smoothstep(0.,.5,uJaw));return q.x-q.w*(1.-smoothstep(.1,.75,uJaw))*smoothstep(c*.25,c,s);}
+  // the corners of her mouth are drawn back into the cheeks. xyz: what it does to a surface, w: how far
+  vec4 jawC(vec3 p){vec2 d=(vec2(abs(p.x),p.y)-vec2(uJH.z,uJH.x-uJH.z*.36))/uJH.z;float w=.85*uJH.z*uJaw*exp(-1.7*dot(d,d))*smoothstep(0.,.3,p.z-uJH.y);return vec4(-3.4*w*d/uJH.z*vec2(sign(p.x),1.),0.,w);}
+  vec3 jawN(vec3 p,vec3 n,float k){return uJaw<.002?n:jawR(n+jawC(p).xyz*n.z,k);}
+  vec3 jawP(vec3 p,float k,float up){if(uJaw<.002)return p;vec3 h=vec3(0.,uJH.xy);p.z-=jawC(p).w;return h+jawR(p-h,k)+vec3(0.,up*min(1.,uJaw*3.),0.);}
+  `;
+  const SKIN =
+    JAW +
+    `uniform float uT;uniform highp sampler2D uBT;
+  float mus(float f){int i=int(f+.5);return texelFetch(uBT,ivec2(${NB * 3}+i/4,0),0)[i%4];}
+  attribute vec4 si,sw,mu;
+  mat4 skM(){vec4 a=vec4(0.),b=a,c=a;for(int k=0;k<4;k++){int i=int(si[k]+.5)*3;a+=texelFetch(uBT,ivec2(i,0),0)*sw[k];b+=texelFetch(uBT,ivec2(i+1,0),0)*sw[k];c+=texelFetch(uBT,ivec2(i+2,0),0)*sw[k];}return transpose(mat4(a,b,c,vec4(0,0,0,1)));}
+  uniform vec4 uEar;
+  vec3 jig(vec3 q){return texelFetch(uBT,ivec2(${NB * 3},1),0).xyz*smoothstep(1.85,1.45,q.y)*smoothstep(-1.35,-.8,q.z)*smoothstep(.55,.05,q.z)*smoothstep(.46,.26,abs(q.x));}
+  uniform vec4 uSq;float eF=0.;
+  vec2 earA(vec3 p){float m=smoothstep(2.82,3.02,p.y-.62+abs(p.x)*.12)*smoothstep(.03,.24,abs(p.x));eF=uSq.y*.22*m*sign(p.x);return (p.x>0.?uEar.xy:uEar.zw)*m;}
+  vec3 earR(vec3 q,vec2 a){q.yz=mat2(cos(a.x),sin(a.x),-sin(a.x),cos(a.x))*q.yz;q.xz=mat2(cos(a.y),-sin(a.y),sin(a.y),cos(a.y))*q.xz;q.xy=mat2(cos(eF),-sin(eF),sin(eF),cos(eF))*q.xy;float b=abs(eF)*2.;q.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*q.yz;return q;}
+  vec2 earN(vec3 p){vec2 a=earA(p);float m=max(smoothstep(3.55,3.72,p.y),smoothstep(1.98,1.84,p.z));eF*=m;return a*m;}
+  vec3 sqP(vec3 p){if(uSq.x<.01)return p;vec3 h=p-vec3(0.,.62,1.55);vec2 q=vec2(abs(h.x)-.21,h.y-2.50)/vec2(.13,.075),b=vec2(abs(h.x)-.19,h.y-2.77)/vec2(.14,.07);float f=uSq.x*smoothstep(.35,.6,h.z),c=f*exp(-dot(q,q)),d=f*exp(-dot(b,b));return p+vec3(0.,.050*c-.028*d,.040*c+.016*d);}
+  vec3 earP(vec3 p){p=sqP(p);vec2 a=earA(p);vec3 c=vec3(sign(p.x)*.40,3.46,1.72);return c+earR(p-c,a);}
+  // the throat and the coat of her neck give way under the chin, wherever head and neck are: worked out from where the jaw really is. in_: hair caught inside the mouth
+  vec3 jawB(vec3 p,out float in_){in_=0.;if(uJaw<.002)return p;mat4 H;for(int k=0;k<3;k++)H[k]=texelFetch(uBT,ivec2(${S.ID.head * 3}+k,0),0);vec3 T=vec3(H[0].w,H[1].w,H[2].w),q=(p-T)*transpose(mat3(H[0].xyz,H[1].xyz,H[2].xyz)),h=q-vec3(0.,uJH.xy);if(abs(h.x)>.6)return p;float t=atan(h.y,h.z),r=length(h.yz),e=smoothstep(2.2,1.5,t),x=t+mix(1.05,.68,smoothstep(.1,.5,uJaw))+uJaw*${JA};in_=smoothstep(-1.3,-1.,t)*e*smoothstep(.78,.6,r)*smoothstep(.45,.35,abs(h.x))*smoothstep(0.,.1,uJaw);in_=max(in_,.8*e*smoothstep(1.,.75,r)*smoothstep(0.,.3,x)*smoothstep(.45,.3,abs(h.x))*smoothstep(.1,.5,uJaw));
+   e*=smoothstep(.58,.28,abs(h.x));q.yz=uJH.xy+h.yz*(1.-min(1.,mix(uJaw,uJaw*16.,smoothstep(-.1,.2,x)))*e*smoothstep(-1.,.1,x)*smoothstep(1.3,.75,r)*(1.-min(1.,mix(.5,.25,smoothstep(0.,.3,x))/r)));
+   q=jawP(q,smoothstep(1.35,.9,r)*e*(x+sqrt(x*x+.02))*.5*min(1.,uJaw*16.)/(uJaw*${JA}),0.);return q*mat3(H[0].xyz,H[1].xyz,H[2].xyz)+T;}
+  float bulge(){return mus(mu.x)*mu.y+mus(mu.z)*mu.w;}
+  `;
   const SHD = `
 #ifndef UN
 #define UN
@@ -316,11 +342,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   const coatT = (i, x, y, z) => {
     const w = regW(i),
       lgF =
-        mix(0.026, 0.085, ss(0.13, 0.55, y)) +
+        mix(0.014, 0.055, ss(0.17, 0.36, y)) +
         0.05 * ss(0.75, 1.25, y) * (1 - 0.7 * ss(0, -0.6, nor[i * 3 + 2])) +
-        0.035 * ss(0.3, 0.8, Math.abs(nor[i * 3])) * ss(0.5, 1, y),
+        0.02 * ss(0.3, 0.8, Math.abs(nor[i * 3])) * ss(0.5, 1, y),
       lgH =
-        mix(0.024, 0.1, ss(0.13, 0.6, y)) +
+        mix(0.014, 0.07, ss(0.17, 0.42, y)) +
         0.03 * Math.exp(-(((y - 0.55) / 0.25) ** 2)) +
         (0.06 + 0.05 * ss(0.3, 0.8, Math.abs(nor[i * 3]))) * ss(0.6, 1.05, y) +
         0.08 * ss(-0.1, -0.8, nor[i * 3 + 2]) * ss(0.6, 0.95, y),
@@ -330,8 +356,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       belly = ss(1.7, 1.4, y) * ss(-0.1, -0.6, n[1]);
     const tr =
       mix(0.19, 0.13, neck * ss(-0.1, 0.5, n[1])) +
-      0.05 * chest * (1 - 0.45 * neck) +
-      0.08 * belly * mix(-0.8, 1, ss(-0.5, 0.45, z)) +
+      0.05 * chest * (1 - 0.45 * neck) * mix(0.2, 1, ss(-0.2, 0.4, n[2])) +
+      0.08 * belly * mix(-1.1, 1, ss(-0.5, 0.45, z)) +
       0.1 * ss(-1.5, -2.1, z) * ss(0.2, -0.5, n[2]);
     // feathered trousers behind the thigh, a flatter knee, no wing behind the elbow
     const thigh =
@@ -344,7 +370,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       w[1] * (tr + thigh) +
         w[2] * lgF +
         w[3] * lgH +
-        w[4] * (mix(0.11, 0.15, ss(-1.9, -2.9, z)) + 0.05 * ss(-2.0, -1.6, z)),
+        w[4] * (0.004 + 0.13 * ss(-3.4, -2.0, z) + 0.06 * ss(-2.1, -1.75, z)),
       -0.1,
       ss(0.35, 0.75, w[0]) * ss(2.0, 2.2, y - S.HO[1]),
     );
@@ -380,7 +406,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             ss(-0.35, 0.4, nor[i * 3 + 2]) *
             Math.exp(-(((y - 2.32) / 0.24) ** 2)) *
             ss(0.9, 1.2, z) +
-          0.21 * ss(0.4, 0.9, nor[i * 3 + 1]) * Math.exp(-(((z + 0.4) / 0.95) ** 2)) +
+          0.16 * ss(0.3, 0.95, nor[i * 3 + 1]) * Math.exp(-(((z + 0.4) / 0.95) ** 2)) +
           0.06 * ss(-0.3, -0.9, nor[i * 3 + 2]) * ss(-1.2, -1.5, z) +
           ss(0.15, 0.6, nor[i * 3 + 1] - 0.3 * nor[i * 3 + 2]) *
             (0.02 * ss(0.2, 0.6, neckW(i)) * ss(1.1, 1.4, z) -
@@ -442,20 +468,20 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       vertexShader:
         (rig ? SKIN : '') +
         `attribute vec3 col,fuv;attribute vec2 occ;uniform float uCoat;varying vec3 N,C,W,Q,F;varying vec2 O;
-void main(){Q=position;F=fuv;${rig ? 'mat4 M=skM();vec3 p=(M*vec4(position,1.)).xyz+jig(position);vec3 n=normalize(mat3(M)*normal);p+=n*(bulge()+(occ.y-.05*smoothstep(.07,.15,occ.y))*uCoat);' : 'vec3 p=position,n=normal;'}
-N=mat3(modelMatrix)*n;C=col;O=occ;vec4 w=modelMatrix*vec4(p,1.);${rig ? 'w.y=max(w.y,.012);' : ''}W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  void main(){Q=position;F=fuv;${rig ? 'mat4 M=skM();float ji;vec3 n=normalize(mat3(M)*normal),p=jawB((M*vec4(position,1.)).xyz+jig(position)+n*(bulge()+(occ.y-.04*smoothstep(.07,.15,occ.y))*uCoat),ji);' : 'vec3 p=position,n=normal;'}
+  N=mat3(modelMatrix)*n;C=col;O=occ;vec4 w=modelMatrix*vec4(p,1.);${rig ? 'w.y=max(w.y,.012);' : ''}W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: depth
         ? 'void main(){gl_FragColor=vec4(1.);}'
         : LIT +
           SHD +
           `uniform float uSkin;uniform sampler2D uFace;varying vec3 N,C,W,Q,F;varying vec2 O;
-float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-void main(){if(uSkin<.5&&O.y<mix(-.03,.075,step(2.98,Q.y)*step(Q.z,1.4)))discard;vec3 v=normalize(cameraPosition-W),n=normalize(N);float iv=uSkin<.5&&gl_FrontFacing&&Q.z<-.9&&Q.y<1.7?smoothstep(0.,-.2,dot(n,v)):0.;if(iv>0.||uSkin<.5&&!gl_FrontFacing&&Q.z<-.9&&Q.y<1.7)discard;if(!gl_FrontFacing||iv>0.)n=-n;vec4 ft=texture2D(uFace,F.xy);float fk=uSkin<.5?0.:F.z*smoothstep(.55,.95,ft.a)*.25;vec3 C2=C*.86;
-if(uSkin<.5)C2=vec3(.87,.863,.854)*(.96+.05*n3(Q*9.)+.05*(n3(Q*vec3(60.,14.,60.))-.5))*(1.-iv*(.12+.22*n3(Q*vec3(50.,9.,50.))));if(uSkin>.5){float big=n3(Q*3.5),mid=n3(Q*14.),fine=n3(Q*90.);C2=mix(vec3(.90,.70,.65),vec3(.96,.80,.75),big*.6+mid*.4);float vn=abs(n3(Q*6.+n3(Q*11.)*1.4)-.5);C2=mix(C2,vec3(.72,.58,.68),smoothstep(.022,.0,vn)*.28);float pore=smoothstep(.80,.95,n3(Q*150.));C2*=1.-.10*pore;C2*=.94+.1*fine;C2=mix(C2,C,smoothstep(.2,.6,C.r-C.g)*.8);float fold=sin(Q.z*70.+n3(Q*8.)*9.)*smoothstep(.55,.8,n3(Q*2.4+3.));vec3 b=vec3(dFdx(fold),dFdy(fold),0.);n=normalize(n+(fine-.5)*.10+fold*.05*vec3(0.,.3,1.));C2+=pow(max(0.,dot(n,normalize(uKey+v))),18.)*.10;}
-C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(light(C2,n,v,uSkin<.5?mix(.55,1.,O.x*groundAO(W,n)):mix(O.x,1.,fk*.7)*groundAO(W,n),mix(uSkin<.5?mix(.9,1.,shade(W+n*.17,.01,.11)):shade(W+n*.05,.004,.012),1.,fk*.35)),1.);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`,
+  float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+  void main(){if(uSkin<.5&&O.y<mix(-.03,.075,step(2.98,Q.y)*step(Q.z,1.4)))discard;vec3 v=normalize(cameraPosition-W),n=normalize(N);float iv=uSkin<.5&&gl_FrontFacing&&Q.z<-.9&&Q.y<1.7?smoothstep(0.,-.2,dot(n,v)):0.;if(iv>0.||uSkin<.5&&!gl_FrontFacing&&Q.z<-.9&&Q.y<1.7)discard;if(!gl_FrontFacing||iv>0.)n=-n;vec4 ft=texture2D(uFace,F.xy);float fk=uSkin<.5?0.:F.z*smoothstep(.55,.95,ft.a)*.25;vec3 C2=C*.86;
+  if(uSkin<.5)C2=vec3(.865,.858,.849)*(.96+.05*n3(Q*9.)+.05*(n3(Q*vec3(60.,14.,60.))-.5))*(1.-iv*(.12+.22*n3(Q*vec3(50.,9.,50.))));if(uSkin>.5){float big=n3(Q*3.5),mid=n3(Q*14.),fine=n3(Q*90.);C2=mix(vec3(.90,.70,.65),vec3(.96,.80,.75),big*.6+mid*.4);float vn=abs(n3(Q*6.+n3(Q*11.)*1.4)-.5);C2=mix(C2,vec3(.72,.58,.68),smoothstep(.022,.0,vn)*.28);float pore=smoothstep(.80,.95,n3(Q*150.));C2*=1.-.10*pore;C2*=.94+.1*fine;C2=mix(C2,C,smoothstep(.2,.6,C.r-C.g)*.8);float fold=sin(Q.z*70.+n3(Q*8.)*9.)*smoothstep(.55,.8,n3(Q*2.4+3.));vec3 b=vec3(dFdx(fold),dFdy(fold),0.);n=normalize(n+(fine-.5)*.10+fold*.05*vec3(0.,.3,1.));C2+=pow(max(0.,dot(n,normalize(uKey+v))),18.)*.10;}
+  C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(light(C2,n,v,uSkin<.5?mix(.55,1.,O.x*groundAO(W,n)):mix(O.x,1.,fk*.7)*groundAO(W,n),mix(uSkin<.5?mix(.9,1.,shade(W+n*.17,.01,.11)):shade(W+n*.05,.004,.012),1.,fk*.35)),1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }`,
     });
   const cat = new THREE.Group();
   const body = new THREE.Mesh(g, skinMat(true));
@@ -641,7 +667,7 @@ C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(
       fd: [0, 0],
       hd: [0, 0],
       kn: 0.1,
-      tail: [0, 0.25, 0.62, 0.85],
+      tail: [0, 0.35, 1.9, -2.7],
       hp: 0.05,
       np: 0.34,
     },
@@ -816,7 +842,7 @@ C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(
     T.o = [clamp(T.d[0] - w.x, -0.9, 0.9), clamp(T.d[1] - w.y, -0.9, 0.9), clamp(T.d[2] - w.z, -0.9, 0.9)];
     return new V(...T.d).applyAxisAngle(UP, -y);
   };
-  const whU = { uWh: { value: new V() }, uPx: { value: 0.0014 } };
+  const whU = { uWh: { value: new V() }, uSq: U.uSq, uPx: { value: 0.0014 } };
   const physics = (P, dt) => {
     const h = Math.min(dt, 0.033);
     // effort: a leap leaves her breathing fast for a while
@@ -1301,6 +1327,7 @@ C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(
       if (ph) {
         G.setAttribute('uv4', new THREE.InstancedBufferAttribute(ph.uv.subarray(0, this.n * 4), 4));
         G.setAttribute('fw', new THREE.InstancedBufferAttribute(ph.fw.subarray(0, this.n), 1));
+        G.setAttribute('jq', new THREE.InstancedBufferAttribute(ph.jq.subarray(0, this.n * 4), 4));
       }
       for (const k in this.a) {
         const s = /par|si|sw|mu/.test(k) ? 4 : 3;
@@ -1322,13 +1349,13 @@ C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(
           (this.rig || lid ? '' : 'uniform vec4 uBl[15];') +
           SHD +
           `
-${ph ? 'attribute vec4 uv4;attribute float fw;varying vec3 F;' : ''}uniform vec4 uPet;uniform vec3 uPetD;uniform float uFat;attribute vec3 root,nrm,d0,d1,tint;attribute vec4 par;varying vec3 N,T,C,W;varying vec3 O;varying vec3 Q;
-void main(){float t=position.y,L=par.x;mat3 R=mat3(modelMatrix);${ph ? 'F=vec3(uv4.xy+uv4.zw*(t-.25*t*t)*1.33,fw);' : ''}
- ${lid ? `vec2 q=normalize(root).xy;q.x*=uSd;vec2 g=mat2(.874,-.486,.486,.874)*q;float a_=clamp(g.x/.788,-1.,1.),r_=sqrt(max(0.,1.-a_*a_)),gp=max(g.y-r_*mix(-.30,.634,uOpen),-r_*mix(.36,.634,uOpen)-g.y);L*=smoothstep(.05,.16,gp)*mix(1.,smoothstep(1.14,1.34,length(vec2(g.x/.813,g.y/.675))),step(.45,uOpen))*mix(1.,smoothstep(.075,.12,length((q-vec2(-.70,-.52))*vec2(1.25,.72))),step(.4,uOpen));` : ''}
- ${this.rig ? 'mat4 M=skM();R=R*mat3(M);vec3 n=normalize(R*nrm);vec3 p=(modelMatrix*M*vec4(' + (ph ? 'earP(jawP(root))' : 'root') + ',1.)).xyz+jig(root)+n*(bulge()+length(nrm)-1.);' : 'vec3 n=normalize(R*nrm);vec3 p=(modelMatrix*vec4(root,1.)).xyz;'}
-   ${ph ? 'vec2 eA=earN(root);vec3 a=normalize(R*earR(d0,eA)),b=normalize(R*earR(d1,eA));n=normalize(R*earR(nrm,eA));' : 'vec3 a=normalize(R*d0),b=normalize(R*d1);'}vec3 rt=p;${ph ? '{vec3 h=root-vec3(0.,.62,1.55);float ax=abs(h.x),d=h.y-2.272+.30*ax;if(uJaw>.03&&h.z>.5&&ax<.24)L*=mix(1.,smoothstep(.012,.10,abs(d))*step(d,.0)+smoothstep(.05,.22,d)*step(0.,d),smoothstep(.03,.15,uJaw));}' : ''}
- ${this.rig ? `vec3 lg=(texelFetch(uBT,ivec2(int(si.x+.5),1),0)*sw.x+texelFetch(uBT,ivec2(int(si.y+.5),1),0)*sw.y).xyz;{int bi=int(si.x+.5);lg+=clamp(cross(texelFetch(uBT,ivec2(${NB}+bi,1),0).xyz,p-texelFetch(uBT,ivec2(${NB * 2}+bi,1),0).xyz),-.8,.8);}b+=lg*min(1.,L*5.);float pw=uPet.w*smoothstep(.62,.05,distance(p,uPet.xyz));b+=uPetD*pw*1.3;a=normalize(a-n*pw*.35+uPetD*pw*.5);` : ''}
- b.x+=sin(uT*1.1+root.x*3.+root.y*2.3+root.z*2.)*.04;${this.rig && !ph ? `float tl_=step(${ID.t0}.-.5,si.x),sd0=(1.-tl_)*smoothstep(.12,.24,L);vec3 gv=vec3(0.,-1.,0.);gv+=n*max(0.,n.y)*sd0;b+=gv*mix(mix(.62,1.9,sd0),1.25,tl_)*max(0.,L-.1);a+=gv*.22*sd0;a.y-=max(0.,a.y)*.55*sd0;b.y-=max(0.,b.y)*.75*sd0;b+=n*(max(0.,-.02-dot(b,n))*.8-max(0.,dot(b,n)-.16)*.7)*sd0;a+=n*(max(0.,.38-dot(a,n))-max(0.,dot(a,n)-.48)*.6)*sd0;` : 'b.y-=.62*max(0.,L-.1);'}
+  ${ph ? 'attribute vec4 uv4;attribute float fw;attribute vec4 jq;varying vec3 F;' : ''}uniform vec4 uPet;uniform vec3 uPetD;uniform float uFat;attribute vec3 root,nrm,d0,d1,tint;attribute vec4 par;varying vec3 N,T,C,W;varying vec3 O;varying vec3 Q;
+  void main(){float t=position.y,L=par.x;mat3 R=mat3(modelMatrix);${ph ? 'F=vec3(uv4.xy+uv4.zw*(t-.25*t*t)*1.33,fw);' : ''}
+   ${lid ? `vec2 q=normalize(root).xy;q.x*=uSd;vec2 g=mat2(.874,-.486,.486,.874)*q;float a_=clamp(g.x/.788,-1.,1.),r_=sqrt(max(0.,1.-a_*a_)),gp=max(g.y-r_*mix(-.30,.634,uOpen),-r_*mix(.36,.634,uOpen)-g.y);L*=smoothstep(.05,.16,gp)*mix(1.,smoothstep(1.14,1.34,length(vec2(g.x/.813,g.y/.675))),step(.45,uOpen))*mix(1.,smoothstep(.075,.12,length((q-vec2(-.70,-.52))*vec2(1.25,.72))),step(.4,uOpen));` : ''}
+   ${this.rig ? 'mat4 M=skM();R=R*mat3(M);vec3 n=normalize(R*nrm);' + (ph ? 'float jk=jawK(root,jq);' : 'float ji;vec3 jb=jawB((M*vec4(root+nrm*(1.+(bulge()-1.)/length(nrm)),1.)).xyz,ji);L*=1.-ji;') + 'vec3 p=(modelMatrix*' + (ph ? 'M*vec4(earP(jawP(root,jk,jq.y))' : 'vec4(jb') + ',1.)).xyz+jig(root)' + (ph ? '+n*(bulge()+length(nrm)-1.)' : '') + ';' : 'vec3 n=normalize(R*nrm);vec3 p=(modelMatrix*vec4(root,1.)).xyz;'}
+   ${ph ? 'vec2 eA=earN(root);vec3 a=normalize(R*earR(jawR(d0,jk),eA)),b=normalize(R*earR(jawR(d1,jk*.85),eA));n=normalize(R*earR(jawN(root,nrm,jk),eA));' : 'vec3 a=normalize(R*d0),b=normalize(R*d1);'}vec3 rt=p;${ph ? 'L*=(1.-jq.z*smoothstep(.04,.22,uJaw))*(1.+.9*uJaw*jq.x);' : ''}
+   ${this.rig ? `vec3 lg=(texelFetch(uBT,ivec2(int(si.x+.5),1),0)*sw.x+texelFetch(uBT,ivec2(int(si.y+.5),1),0)*sw.y).xyz;{int bi=int(si.x+.5);lg+=clamp(cross(texelFetch(uBT,ivec2(${NB}+bi,1),0).xyz,p-texelFetch(uBT,ivec2(${NB * 2}+bi,1),0).xyz),-.8,.8);}b+=lg*min(1.,L*5.);float pw=uPet.w*smoothstep(.62,.05,distance(p,uPet.xyz));b+=uPetD*pw*1.3;a=normalize(a-n*pw*.35+uPetD*pw*.5);` : ''}
+   b.x+=sin(uT*1.1+root.x*3.+root.y*2.3+root.z*2.)*.04;${this.rig && !ph ? `float tl_=step(${ID.t0}.-.5,si.x),sd0=(1.-tl_)*smoothstep(.12,.24,L);vec3 gv=vec3(0.,-1.,0.);gv+=n*max(0.,n.y)*sd0;b+=gv*mix(mix(.62,1.9,sd0),.85,tl_)*max(0.,L-.1);a+=gv*.22*sd0;a.y-=max(0.,a.y)*.55*sd0;b.y-=max(0.,b.y)*.75*sd0;b+=n*(max(0.,-.02-dot(b,n))*.8-max(0.,dot(b,n)-.16)*.7)*sd0;a+=n*(max(0.,.38-dot(a,n))-max(0.,dot(a,n)-.48)*.6)*sd0;` : 'b.y-=.62*max(0.,L-.1);'}
    p+=L*(a*(t-.5*t*t)+b*.5*t*t);vec3 tg=normalize(mix(a,b,t));${ph ? '' : '{float ph_=sin(root.x*7.3+root.z*5.1)*2.+root.y*6.1+fract(par.y*7919.)*.9,am=smoothstep(.08,.30,L)*.085,om=mix(5.,7.5,fract(par.y*331.));vec3 sd_=normalize(cross(tg,n)+vec3(1e-4));p+=sd_*L*am*t*sin(ph_+om*t);tg=normalize(tg+sd_*am*(sin(ph_+om*t)+om*t*cos(ph_+om*t)));}'}{float fl=.008+.02*fract(par.y*9000.);if(uUn<.5&&p.y<fl){p.xz+=normalize(tg.xz+n.xz*.6+vec2(1e-4))*min(.10,(fl-p.y)*.5);p.y=fl;}}
  vec3 v=normalize(cameraPosition-p);float dist=length(cameraPosition-p);float wd=max(par.y*uFat,dist*${this.fine ? '.00105' : '.0007*min(1.,uFat*.55)'})*(1.-t*t*${this.fine ? '.4' : '.86'})*step(1e-5,L);
  p+=normalize(cross(tg,v))*position.x*wd*.5;Q=vec3(position.x,t,fract(par.y*91357.+root.x*37.));N=n;T=tg;C=tint*mix(par.w,1.,smoothstep(.1,.95,t)*.75);W=p;${
@@ -1336,22 +1363,26 @@ void main(){float t=position.y,L=par.x;mat3 R=mat3(modelMatrix);${ph ? 'F=vec3(u
      ? `
    // sitting up, the fur below her jaw folds into a few curved creases
    vec3 bp=root+L*(d0*(t-.5*t*t)+d1*.5*t*t),e=bp-vec3(0.,2.95,1.6);e.x*=.8;float fw=smoothstep(.75,1.,bp.z)*smoothstep(1.75,2.05,bp.y)*smoothstep(.55,.25,abs(bp.x))*smoothstep(.1,.55,(mat3(M)*vec3(0.,0.,1.)).y);
-   if(fw>.01){float el=length(e),q=6.283*(el*6.2+.3*sin(bp.x*8.+1.)+.2*sin(bp.x*17.+bp.y*11.));fw*=smoothstep(-.9,1.,sin(bp.x*9.+el*17.+1.5*sin(bp.x*5.)));C*=1.-.24*fw*pow(.5+.5*sin(q+.7*cos(q)),2.);N=normalize(n+R*e/el*.5*fw*cos(q));p-=n*.03*fw*sin(q);W=p;}`
+   if(fw>.01){float el=length(e),q=6.283*(el*5.8+.45*sin(bp.x*6.5+1.)+.22*sin(bp.x*17.+bp.y*11.));fw*=smoothstep(-.5,.9,sin(bp.x*9.+el*17.+1.5*sin(bp.x*5.)));C*=1.-.42*fw*pow(.5+.5*sin(q+.7*cos(q)),3.);N=normalize(n+R*e/el*.8*fw*cos(q));p-=n*.03*fw*sin(q);W=p;}
+   // a few long clumps flow from shoulder to hip, and down her breast between the front legs: soft rolls in the light, not lines
+   {float fr=smoothstep(.75,1.,bp.z)*smoothstep(2.05,1.8,bp.y)*smoothstep(.1,.5,normalize(nrm).z),u=.78*bp.y-.62*bp.z,k=.62*bp.y+.78*bp.z,ph_=mix(u*19.-1.4*sin(k*2.4-bp.x)+.8*sin(u*6.-k*5.),bp.x*(46.-24.*(bp.y-1.3))+.9*sin(bp.y*7.+bp.x*4.)+.8*sin(bp.y*3.),step(.5,fr)),
+   am=max(1.7*smoothstep(.5,1.,fr),smoothstep(.85,.5,bp.z)*smoothstep(1.,.7,normalize(nrm).y))*step(si.x,${ID.t0}.-.5)*smoothstep(1.1,1.4,bp.y+step(bp.z,-.6)*.55)*smoothstep(.12,.2,L)*smoothstep(-.9,.6,sin(u*5.-k*3.3+bp.x*2.));
+   C*=1.-.09*am*pow(.5-.5*sin(ph_),2.5);N=normalize(N-R*mix(vec3(0.,.78,-.62),vec3(1.,0.,0.),step(.5,fr))*am*.29*cos(ph_));}`
      : ''
  }${this.rig || lid ? '' : 'float bo=1.;if(rt.y<.3)for(int i=0;i<15;i++){vec3 d=uBl[i].xyz-rt;float q=uBl[i].w,l=dot(d,d);bo*=1.-.75*clamp(max(d.y,.05)*q*q/(l*sqrt(l))*1.1,0.,1.);}'}O=vec3(par.z*groundAO(rt,n)${this.rig || lid ? '' : '*bo'},mix(.90,1.,shade(rt+n*.16,.01,${ph ? '.19' : '.11'})),t);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
         fragmentShader:
           LIT +
           `${ph ? EBT + 'varying vec3 F;' : ''}varying vec3 N,T,C,W,O,Q;float hh(float n){return fract(sin(n*91.7)*43758.5);}
-void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize(T);
- // every ribbon is combed into five separate hairs that end at different lengths
- float u=(Q.x*.5+.5)*6.,id=min(5.,floor(u)),f=u-id-.5,hr=hh(id+Q.z*57.),h2=hh(id*3.1+Q.z*131.),tl=.66+.34*hr,aa=max(fwidth(u),1e-4);
- float wh=.47*sqrt(max(0.,1.-pow(min(O.z/tl,1.),2.6))),cv=smoothstep(wh+aa*.6,wh-aa*.6,abs(f+(h2-.5)*.22*O.z))*step(O.z,tl);
- float far=smoothstep(.45,1.3,aa);${this.fine ? 'cv=(1.-O.z*O.z*O.z)*(.45+.4*hh(Q.z*31.))*(1.-.35*abs(Q.x));' : 'cv=mix(cv' + (ph ? '' : '*(1.-.75*smoothstep(.45,1.,O.z))') + ',(1.-O.z)*1.25*(1.-.35*abs(Q.x)),far);'}if(cv<.2)discard;
- vec3 sd=normalize(cross(t,v));float sf=${ph ? '1.-F.z' : '1.'};vec3 n=normalize(N+${ph ? 'mix(.38,.26,sf)*(uKey-t*dot(uKey,t))' : '.22*(uKey-t*dot(uKey,t))+.04*uKey'}+sd*(f*mix(.7,.35,sf)*(1.-far)+Q.x*mix(.15,.07,sf)*(1.-far*.7)));float occ=mix(mix(.82,.9,sf),1.,smoothstep(0.,.75,O.z))*mix(mix(.93+.1*hr,.965+.05*hr,sf),1.,far);
- vec3 al=C;${ph ? 'vec3 pc=face(F.xy);pc=mix(vec3(dot(pc,vec3(.3,.6,.1))),pc,.86);al=mix(C,pc*(.97+.10*hr),F.z);occ=mix(occ,1.,F.z*.85);n=normalize(mix(n,normalize(N),F.z*.6));' : ''}vec3 c=light(al*occ${this.rig ? '' : '*mix(.35,1.,min(1.,O.x))'},n,v,mix(mix(.35,.55,sf),1.,O.x),O.y);vec3 h=normalize(uKey+v);float s=pow(max(0.,1.-pow(dot(t,h),2.)),40.);c+=vec3(1.,.97,.93)*uKC*s*${ph ? 'mix(.09,.02,F.z)' : '.09'}*O.y*O.z*(.5+hr);c+=vec3(1.,.93,.88)*uKC*pow(max(0.,dot(-v,uKey)*.5+.5),3.)*${ph ? 'mix(.14,.06,F.z)' : '.14'}*O.z*O.y;gl_FragColor=vec4(c,cv);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`,
+  void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize(T);
+   // every ribbon is combed into five separate hairs that end at different lengths
+   float u=(Q.x*.5+.5)*6.,id=min(5.,floor(u)),f=u-id-.5,hr=hh(id+Q.z*57.),h2=hh(id*3.1+Q.z*131.),tl=.66+.34*hr,aa=max(fwidth(u),1e-4);
+   float wh=.47*sqrt(max(0.,1.-pow(min(O.z/tl,1.),2.6))),cv=smoothstep(wh+aa*.6,wh-aa*.6,abs(f+(h2-.5)*.22*O.z))*step(O.z,tl);
+   float far=smoothstep(.45,1.3,aa);${this.fine ? 'cv=(1.-O.z*O.z*O.z)*(.45+.4*hh(Q.z*31.))*(1.-.35*abs(Q.x));' : 'cv=mix(cv' + (ph ? '' : '*(1.-.75*smoothstep(.45,1.,O.z))') + ',(1.-O.z)*' + (ph ? '1.25*(1.-.35*abs(Q.x))' : '1.4*(1.-abs(Q.x)*mix(.15,1.,smoothstep(.1,.7,O.z)))') + ',far);'}if(cv<.2)discard;
+   vec3 sd=normalize(cross(t,v));float sf=${ph ? '1.-F.z' : '1.'};vec3 n=normalize(N+${ph ? 'mix(.38,.26,sf)*(uKey-t*dot(uKey,t))' : '.22*(uKey-t*dot(uKey,t))+.04*uKey'}+sd*(f*mix(.7,.35,sf)*(1.-far)+Q.x*mix(.15,.07,sf)*(1.-far*.7)));float occ=mix(mix(.82,.93,sf),1.,smoothstep(0.,.75,O.z))*mix(mix(.93+.1*hr,.965+.05*hr,sf),1.,far);
+   vec3 al=C;${ph ? 'vec3 pc=face(F.xy);pc=mix(vec3(dot(pc,vec3(.3,.6,.1))),pc,.86);al=mix(C,pc*(.97+.10*hr),F.z);occ=mix(occ,1.,F.z*.85);n=normalize(mix(n,normalize(N),F.z*.6));' : ''}vec3 c=light(al*occ${this.rig ? '' : '*mix(.35,1.,min(1.,O.x))'},n,v,mix(mix(.35,.55,sf),1.,O.x),O.y);vec3 h=normalize(uKey+v);float s=pow(max(0.,1.-pow(dot(t,h),2.)),40.);c+=vec3(1.,.97,.93)*uKC*s*${ph ? 'mix(.09,.02,F.z)*O.z' : '.06*mix(.45,1.,O.z)'}*O.y*(.5+hr);c+=vec3(1.,.93,.88)*uKC*pow(max(0.,dot(-v,uKey)*.5+.5),3.)*${ph ? 'mix(.14,.06,F.z)*O.z' : '.12*mix(.4,1.,O.z)'}*O.y;gl_FragColor=vec4(c,cv);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }`,
       });
       const o = new THREE.Mesh(G, M);
       o.frustumCulled = false;
@@ -1553,12 +1584,12 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
       const lf =
           mix(0.105, 0.155, ss(0.35, 1.2, y)) *
           mix(0.62, 1, ss(0.12, 0.36, y)) *
-          (1 + 0.7 * Math.max(0, -n[2]) * ss(0.35, 0.75, y)),
+          (1 + 0.9 * Math.max(0, -n[2]) * ss(0.35, 0.75, y) - 0.25 * ss(0, 0.6, n[2])),
         lb =
           mix(0.105, 0.175, ss(0.45, 1.1, y)) *
           mix(0.62, 1, ss(0.12, 0.36, y)) *
-          (1 + 1.5 * Math.max(0, -n[2]) * ss(0.5, 0.95, y)),
-        lq = mix(0.38, 0.62, ss(0.05, 0.6, ts));
+          (1 + 1.5 * Math.max(0, -n[2]) * ss(0.5, 0.95, y) - 0.25 * ss(0, 0.6, n[2])),
+        lq = mix(0.45, 0.95, ss(0.05, 0.5, ts)) * mix(1, 0.78, ss(0.7, 0.95, ts));
       lt *= mix(1.12, 0.95, Math.max(nb, sd_, col_, thr));
       lt *= 1 + 0.1 * ss(1.9, 2.05, y) * ss(2.5, 2.3, y) * ss(0.9, 1.15, z) * ss(0.0, 0.4, n[2]);
       lt *=
@@ -1570,8 +1601,10 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           ss(0.34, 0.2, X) *
           ss(0.4, -0.1, n[1]);
       const jw = ss(0.75, 1.0, z) * ss(1.75, 2.1, y) * ss(-0.2, 0.25, n[2]) * ss(0.55, 0.3, X),
-        vee = cf * ss(1.95, 1.7, y);
-      lt = mix(lt, 0.2, jw);
+        vee =
+          ss(0.8, 1.05, z) * ss(2.1, 1.85, y) * ss(1.1, 1.35, y) * ss(-0.15, 0.85, n[2]) * ss(1.95, 1.7, y);
+      lt = mix(lt, 0.17, jw);
+      lt = mix(lt, 0.33, vee * ss(0.4, 0.25, X));
       let len = w[0] * lh + w[1] * lt + w[2] * lf + w[3] * lb + w[4] * lq;
       const fh = norm([x - NOSE[0], hy - NOSE[1] - 0.12 * ss(2.6, 2.3, hy), (hz - NOSE[2]) * 1.1]);
       if (hy < 2.5) fh[1] -= 0.5 * ss(0.9, 0.5, hz);
@@ -1620,9 +1653,9 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           cx = fr ? 0.33 : 0.36,
           cz = fr ? 1.02 : -1.09,
           q = X - cx,
-          f0 = ss(cz + 0.09, cz + 0.16, zo) * ss(0.03, 0.07, y) * ss(0.24, 0.17, y);
-        for (const c of [-0.08, 0.001, 0.082])
-          cleft = Math.max(cleft, Math.exp(-(((q - c) / 0.017) ** 2)) * f0 * (c === 0.001 ? 1.5 : 0.8));
+          f0 = ss(cz + 0.09, cz + 0.16, zo) * ss(0.02, 0.05, y) * ss(0.19, 0.12, y);
+        for (const c of [-0.074, 0.001, 0.076])
+          cleft = Math.max(cleft, Math.exp(-(((q - c) / 0.014) ** 2)) * f0 * (c === 0.001 ? 1.5 : 0.7));
         tuft = ss(cz + 0.13, cz + 0.2, zo) * ss(0.1, 0.05, y);
         len *= (1 - 0.3 * cleft) * mix(1, 0.65, f0) * mix(0.5 + 0.35 * tuft, 1, ss(0.04, 0.11, y));
       }
@@ -1646,26 +1679,46 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           ss(1.25, 1.6, y) *
           (1 - 0.75 * Math.max(ss(0.1, -0.4, n[2]), ss(0.3, 0.7, n[1]))),
         CL = 0.17,
-        Lk = ss(0.17, 0.27, len) * (1 - w[4]) * ss(0.5, 1, w[1] + w[0]),
+        Lk = ss(0.17, 0.27, len) * (1 - w[4]) * ss(0.5, 1, w[1] + w[0] + w[3] * ss(0.6, 0.85, y)),
         wl = mix(1, mix(0.45, 1.1, Math.max(vee, ss(0.1, 1.4, lowNoise(x, y, z, 2.3)[0]))), w[1]),
         K4 = Lk > 0 ? inLock(x, y, z, n, f, CL, 2.1) : NOLOCK,
-        sv = K4.sv;
+        sv = K4.sv,
+        // a few long clumps run from shoulder to hip, and from her breast down between the front legs
+        bc = w[1] * ss(0.85, 1.05, z) * ss(2.0, 1.8, y) * ss(0.1, 0.5, n[2]),
+        bu = bc > 0 ? x : 0.78 * y - 0.62 * z,
+        bv = bc > 0 ? y : -0.62 * y - 0.78 * z,
+        bp =
+          bc > 0
+            ? x * (46 - 24 * (y - 1.3)) + 0.9 * Math.sin(y * 7 + x * 4) + 0.8 * Math.sin(y * 3)
+            : bu * 19 + 1.4 * Math.sin(bv * 2.4 + x) + 0.8 * Math.sin(bv * 5 + bu * 6),
+        ba =
+          Math.max(bc, w[1] * ss(0.85, 0.5, z) * ss(0.95, 0.6, n[1])) *
+          ss(1.15, 1.45, y) *
+          ss(-0.9, 0.5, Math.sin(bv * 3.3 + bu * 5 + x * 2)),
+        bs = Math.sin(bp) * ba,
+        bd_ = Math.cos(bp) * ba,
+        be = bc > 0 ? [1, 0, 0] : [0, 0.78, -0.62];
       // hairs of one lock end together: those that start further back are longer and lie on top
       len = mix(len, clamp(len * (0.8 + 0.4 * K4.h3) + K4.a, len * 0.5, len * 1.55), 0.8 * Lk);
-      for (let q = 0; q < 3; q++) rl[q] += sv[q] * (K4.h - 0.5) * (1.1 + 0.9 * fluff) * Lk * wl;
+      for (let q = 0; q < 3; q++) rl[q] += sv[q] * (K4.h - 0.5) * (1.1 - 0.4 * fluff) * Lk * wl;
       const paw_ = (w[2] + w[3]) * ss(0.5, 0.25, y),
-        j = (0.07 + 0.07 * L) * (1 - 0.75 * paw_);
+        // the fronts and sides of her legs are short and smooth too: only the backs carry feathers
+        pel = Math.max(
+          paw_,
+          0.85 * (w[2] * ss(1.35, 1.0, y) + w[3] * ss(0.95, 0.65, y)) * ss(-0.55, -0.1, n[2]),
+        ),
+        j = (0.07 + 0.07 * L) * (1 - 0.75 * paw_) * (1 - 0.5 * bc);
       // a paw is one smooth pelt, not locks
       for (let q = 0; q < 3; q++) {
-        dl[q] = mix(dl[q], dn2 * n[q], 0.85 * paw_);
-        rl[q] *= 1 - 0.85 * paw_;
+        dl[q] = mix(dl[q], dn2 * n[q], 0.85 * pel);
+        rl[q] *= 1 - 0.85 * pel;
       }
       f = f.map(
         (q, i) =>
           q +
           nz[i] * mix(0.1, 0.16, w[1]) * L +
           nf[i] * 0.05 * L +
-          rl[i] * 0.46 * lk * mix(1, wl, w[1]) +
+          rl[i] * 0.46 * lk * mix(1, wl, w[1]) * (1 - 0.5 * bc) +
           (R() - 0.5) * 2 * j * (1 + 0.6 * w[1]),
       );
       const puff =
@@ -1718,18 +1771,24 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
                     len +
                   sv[i] * (K4.h1 - 0.5) * 0.9 * Lk * wl +
                   n[i] * (K4.h2 - 0.35) * 0.2 * Lk * (1 - 0.8 * top) -
-                  n[i] * 0.07 * top * Lk,
+                  n[i] * 0.07 * top * Lk +
+                  be[i] * bd_ * 0.3,
               ),
             );
       if (w[4] > 0.4) {
-        // the plume falls in long wisps, each with its own lean and length
-        const k = 1.35 * w[4] * ss(0.05, 0.4, ts),
+        // the plume: a thin core, hair laid along it that opens out late and falls in long wisps, each with its own lean and length
+        const o = 0.38 + 0.34 * R() ** 2;
+        for (let q = 0; q < 3; q++) {
+          d0[q] = mix(d0[q], f[q] * 0.92 + n[q] * o, w[4]);
+          d1[q] = mix(d1[q], f[q] + n[q] * (o - 0.3), w[4]);
+        }
+        const k = 1.05 * w[4] * ss(0.05, 0.4, ts),
           [G, h] = lockAt(x * 1.3, y * 1.3, z * 0.5, 0.17),
           e = [G[0] / 1.3 - x, G[1] / 1.3 - y, G[2] / 0.5 - z],
           en = dot(e, n);
         for (let q = 0; q < 3; q++)
           d1[q] +=
-            k * ((q < 2 ? (e[q] - en * n[q]) / len : 0) + 0.55 * (((h * [1, 37.7, 91.3][q]) % 1) - 0.5));
+            k * ((q < 2 ? (e[q] - en * n[q]) / len : 0) + 0.4 * (((h * [1, 37.7, 91.3][q]) % 1) - 0.5));
         len *= 1 + k * (((h * 17.9) % 1) - 0.55) * 0.7;
       }
       const cap = w[4] * ss(0.15, 0.65, -n[2]) * ss(0.8, 0.95, ts);
@@ -1743,7 +1802,8 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
       }
       const stray =
         !sole && R() < 0.018 * (1 - 0.6 * w[4]) * lk * (1 - 0.8 * nape) * (1 - 0.5 * top) * (1 - 0.8 * nb);
-      len *= mix(0.52 + R() * 0.72, 0.62 + R() * 0.5, Lk);
+      len *= 1 + 0.22 * bs * (bc > 0 ? ss(1.7, 1.4, y) : 0.4);
+      len *= mix(mix(0.52 + R() * 0.72, 0.3 + R() * 0.95, w[4]), 0.62 + R() * 0.5, Lk);
       if (stray) {
         len *= 1.25;
         for (let q = 0; q < 3; q++) d1[q] += n[q] * 0.16 + (R() - 0.5) * 0.34;
@@ -1754,14 +1814,14 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           clamp(Math.sqrt(216000 / COUNT), 1, 1.4) *
           (0.7 + 0.6 * R()) *
           (stray ? 0.38 : 1) *
-          (1 - 0.28 * Math.max(chest, thr)) *
-          (1 - 0.32 * w[4]) *
+          (1 - 0.45 * Math.max(chest, thr)) *
+          (1 - 0.5 * w[4]) *
           (1 + 0.25 * Lk),
-        br = (0.875 + R() * 0.022) * (1 + 0.05 * paw_);
+        br = (0.875 + R() * 0.022) * (1 + 0.02 * paw_);
       const pk = 0,
         lo2 =
-          mix(1, mix(0.86, 0.96, w[1]), clamp(Math.sqrt(bd) / cs / 0.75) * lk * (1 - 0.8 * paw_)) *
-          (1 - 0.14 * cleft) *
+          mix(1, mix(0.86, 0.96, w[1]), clamp(Math.sqrt(bd) / cs / 0.75) * lk * (1 - 0.9 * pel)) *
+          (1 - 0.27 * cleft) *
           (1 - Lk * (0.02 + 0.06 * fluff) * wl * ss(0.35, 0.95, Math.sqrt(K4.b) / CL)) *
           (1 + 0.05 * fluff * Lk * (((K4.h * 53.1) % 1) - 0.5));
 
@@ -1774,7 +1834,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
         if (k > 0) norm(n.map((v, i) => mix(v, q[i], k))).forEach((v, i) => (n[i] = v));
         const ct = g3(occ, 2, 1) / Math.max(0.75, dot(n, n0));
         // every lock is a soft roll of its own
-        const r1 = (-0.9 * K4.s * Lk * w[1] * mix(0.5, 1, wl)) / CL;
+        const r1 = (-0.9 * K4.s * Lk * w[1] * mix(0.5, 1, wl) * (1 - 0.6 * Math.max(bc, jw))) / CL;
         for (let q = 0; q < 3; q++) n[q] += sv[q] * r1;
         norm(n).forEach((v, q) => (n[q] = v * (1 + ct)));
       }
@@ -1818,6 +1878,34 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
   // where her lips meet, head height by distance from the middle: down and out, then up at the corner
   const lipY = (X) =>
     2.23 - 0.025 * Math.sin((Math.min(1, X / 0.074) * Math.PI) / 2) + 0.95 * Math.max(0, X - 0.049) ** 1.5;
+  // how far a point of her head follows the jaw (0 skull, 1 chin): the lips part along lipY and close to nothing at the corner, the skin around stretches
+  const jawQ = (x, hy, hz, sg = 0) => {
+    if (hz < 0) return [0, 0, 0, 0];
+    const X = Math.abs(x),
+      s = X / LX,
+      d = hy - lipY(Math.min(X, 0.25)),
+      k = s < 1 ? ((sg || d) > 0 ? Math.pow(1 - s ** 2.3, 0.5) : Math.pow(1 - s ** 1.9, 0.7)) : 0,
+      e = 0.45 * ss(2.4, 1, s),
+      J = ss(0.5, 0.2, X) * ss(-2.2, -0.56, Math.atan2(hy - JH[0], hz - JH[1])) * ss(0, 0.3, hz);
+    const up = sg ? sg > 0 : d > 0,
+      nt = 2.23 - lipY(Math.min(X, 0.074));
+    const f = (k) =>
+      up
+        ? e * (1 - k) * ss(mix(0.09, 0.34, ss(0.2, 1, s)), 0, d) * ss(0.05, 0.35, hz)
+        : mix(e + (1 - e) * k, J, ss(0, mix(0.03, 0.2, ss(0.4, 1, s)), -d));
+    return [
+      f(k),
+      // the little notch under her nose is pulled straight as well
+      (up
+        ? (2.262 - 0.018 * Math.exp(-((X / 0.05) ** 2)) - lipY(Math.min(X, LX))) *
+          Math.max(0, 1 - s ** 4) *
+          ss(0.075, 0, d)
+        : (nt - 0.025) * ss(0.12, 0, X) * ss(0.075, 0, -d)) * ss(0.5, 0.65, hz),
+      hz > 0.5 ? ss(d > 0 ? 0.036 : 0.022, 0.003, Math.abs(d)) * ss(1.25, 1, s) : 0,
+      f(k) - f(0),
+    ];
+  };
+  let LIP = []; // the closed line of her lips from right to left, where the inside of her mouth is sewn on
   const EYEW = 0.018,
     EB = [0, 1].map((i) => {
       const e = BUST.eyes[i];
@@ -2033,26 +2121,32 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
       thin = new Float32Array(n), // where her head's own hair hands over to the body coat
       HD = ID.head;
     const cheek = (X, hy, hz) => {
-      const r = Math.hypot((hz - 0.4) / 0.33, (hy - 2.42) / 0.27),
+      const r =
+          Math.hypot(hz - 0.5, hy - 2.4) / 0.29 +
+          0.05 * Math.sin(hy * 19 + hz * 11) +
+          0.03 * Math.sin(hy * 43),
         s = ss(0.16, 0.34, X) * ss(2.9, 2.74, hy);
       return [
         Math.exp(-r * r * r * 0.8) * s,
-        Math.exp(-(((r - 1.32) / 0.2) ** 2)) * s * ss(0.62, 0.3, hz - 0.5 * Math.max(0, 2.42 - hy)),
+        Math.exp(-(((r - 1.36) / 0.26) ** 2)) *
+          s *
+          ss(0.62, 0.3, hz - 0.5 * Math.max(0, 2.42 - hy)) *
+          ss(2.12, 2.36, hy),
       ];
     };
     const sideF = (hy, hz) => {
-        const a = hy - 2.5,
+        const a = hy - 2.38,
           [cb, cr] = cheek(0.5, hy, hz);
         return (
-          (0.6 - 0.55 * Math.max(0, a) ** 2 - 1.05 * Math.min(0, a) ** 2) *
+          (0.585 - 0.24 * Math.max(0, a) ** 2 - 0.7 * Math.min(0, a) ** 2) *
             Math.sqrt(
               Math.max(
                 0.1,
-                1 - (Math.abs(hz - 0.27) / (hz > 0.27 ? 0.78 : mix(0.78, 0.6, ss(2.45, 2.8, hy)))) ** 2.6,
+                1 - (Math.abs(hz - 0.24) / (hz > 0.24 ? 0.8 : mix(0.78, 0.6, ss(2.45, 2.8, hy)))) ** 2.1,
               ),
             ) +
-          0.045 * cb -
-          0.045 * cr * ss(2.66, 2.5, hy)
+          0.055 * cb -
+          0.045 * cr * ss(2.74, 2.6, hy)
         );
       },
       sideW = (X, hy, hz) => {
@@ -2301,6 +2395,12 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
             (0.03 * Math.exp(-(((hy - 2.36) / 0.1) ** 2)) * ss(0.26, 0.05, X) -
               0.026 * Math.exp(-(((hy - 2.66) / 0.075) ** 2)) * ss(0.17, 0.05, X));
         }
+        {
+          // a deep round chin under the lip
+          const q = ss(2.235, 2.14, hy) * ss(1.95, 2.05, hy) * ss(0.45, 0.66, hz) * ss(0.32, 0.12, X);
+          y -= 0.04 * q;
+          z += 0.012 * q;
+        }
         if (hz > 0.55 && X < 0.28 && hy > 2.08 && hy < 2.5) {
           const b = (a, b_, p, q) => Math.exp(-(((X - a) / p) ** 2) - ((hy - b_) / q) ** 2),
             sg = Math.sign(hx),
@@ -2353,7 +2453,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
         }
         {
           const [cb, cr] = cheek(X, hy, hz),
-            k = -0.012 * cb - 0.09 * cr,
+            k = -0.012 * cb - 0.03 * cr,
             N_ = BU.N;
           x += k * (N_[i * 3] * 0.7 + Math.sign(hx) * 0.3);
           y += k * N_[i * 3 + 1] * 0.6;
@@ -2364,7 +2464,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           const w = sideW(X, hy, hz);
           if (w > 0) x = mix(x, Math.sign(hx) * sideF(hy, hz), w);
           // the crease where the whisker pad meets the cheek
-          const r = Math.hypot((hz - 0.4) / 0.33, (hy - 2.42) / 0.27),
+          const r = Math.hypot((hz - 0.34) / 0.33, (hy - 2.42) / 0.27),
             g =
               Math.exp(-(((r - 1.3) / 0.13) ** 2)) * ss(0.6, 0.72, hz) * ss(2.56, 2.42, hy) * ss(0.2, 0.3, X);
           x -= Math.sign(hx) * 0.022 * g;
@@ -2513,12 +2613,12 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
         const j = A[t + k],
           X = Math.abs(P[j * 3] - HO[0]),
           z = P[j * 3 + 2] - HO[2];
-        return !EAR.k(j) && P[j * 3 + 1] - HO[1] > EAR.dome(X, z) - 0.25 && EAR.inside(X, z);
+        return !EAR.k(j) && P[j * 3 + 1] - HO[1] > Math.max(2.72, EAR.dome(X, z) - 0.25) && EAR.inside(X, z);
       });
     });
     const G = new THREE.BufferGeometry(),
-      pa = new Float32Array(P);
-    G.setAttribute('position', new THREE.BufferAttribute(pa, 3));
+      pa0 = new Float32Array(P);
+    G.setAttribute('position', new THREE.BufferAttribute(pa0, 3));
     G.setIndex(new THREE.BufferAttribute(BU.I, 1));
     G.computeVertexNormals();
     const NR = G.attributes.normal.array;
@@ -2526,7 +2626,31 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
       const hx = BU.P[i * 3],
         hy = BU.P[i * 3 + 1],
         hz = BU.P[i * 3 + 2],
-        w = sideW(Math.abs(hx), hy, hz);
+        w = sideW(Math.abs(hx), hy, hz),
+        ch = 0.85 * ss(2.24, 2.12, hy) * ss(0.1, 0.4, hz),
+        fd = EAR.k(i)
+          ? 0
+          : Math.max(
+              ss(0.22, 0.32, Math.abs(hx)) *
+                ss(2.6, 2.74, hy + 0.25 * ss(0.42, 0.25, hz)) *
+                ss(0.62, 0.5, hz) *
+                ss(-0.25, -0.05, hz),
+              ss(0.24, 0.32, Math.abs(P[i * 3])) *
+                ss(2.35, 2.45, P[i * 3 + 1] - HO[1]) *
+                ss(0.55, 0.4, P[i * 3 + 2] - HO[2]) *
+                ss(-0.25, -0.05, P[i * 3 + 2] - HO[2]) *
+                ss(0.6, 0.2, NR[i * 3] * Math.sign(hx)),
+            );
+      // the skin under the chin is lit like the hair that covers it
+      if (ch > 0) {
+        const q = norm([hx * 1.2, 0.35, 1]);
+        for (let j = 0; j < 3; j++) NR[i * 3 + j] = mix(NR[i * 3 + j], q[j], ch);
+      }
+      // folds of skin below the ear take the light of the coat above them
+      if (fd > 0) {
+        const q = norm([Math.sign(hx), 0.45, 0.35]);
+        for (let j = 0; j < 3; j++) NR[i * 3 + j] = mix(NR[i * 3 + j], q[j], fd);
+      }
       if (w > 0) {
         const q = norm([
           Math.sign(hx),
@@ -2601,6 +2725,70 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
       ['mu', bmu, 4],
     ])
       G.setAttribute(k, new THREE.BufferAttribute(a, s));
+    // cut the skin open along her lips: every triangle across the line is split and the two sides get vertices of their own
+    const CUT = [];
+    {
+      const E = new Map(),
+        I = [],
+        jq = [],
+        dl = (i) => BU.P[i * 3 + 1] - lipY(Math.abs(BU.P[i * 3])),
+        at = (a, b) => {
+          const k = a < b ? a * n + b : b * n + a;
+          if (E.has(k)) return E.get(k);
+          let t = dl(a) / (dl(a) - dl(b));
+          const p = (k, t) => mix(BU.P[a * 3 + k], BU.P[b * 3 + k], t);
+          for (let i = 0; i < 4; i++) t -= (p(1, t) - lipY(Math.abs(p(0, t)))) / (dl(b) - dl(a));
+          t = clamp(t);
+          CUT.push([a, b, t]);
+          const q = n + CUT.length * 2 - 2;
+          E.set(k, q);
+          for (const sg of [1, -1]) jq.push(...jawQ(p(0, t), p(1, t), p(2, t), sg));
+          LIP.push([...[0, 1, 2].map((k) => mix(P[a * 3 + k], P[b * 3 + k], t) - HO[k]), p(0, t)]);
+          return q;
+        };
+      const j0 = [];
+      for (let i = 0; i < n; i++)
+        j0.push(...(EAR.k(i) ? [0, 0, 0, 0] : jawQ(BU.P[i * 3], BU.P[i * 3 + 1], BU.P[i * 3 + 2])));
+      for (let i = 0; i < BU.I.length; i += 3) {
+        const T = [BU.I[i], BU.I[i + 1], BU.I[i + 2]],
+          u = T.map((q) => dl(q) > 0);
+        if (
+          u[0] + u[1] + u[2] === 0 ||
+          u[0] + u[1] + u[2] === 3 ||
+          T.some((q) => BU.P[q * 3 + 2] < 0.5 || Math.abs(BU.P[q * 3]) > 0.27)
+        ) {
+          I.push(...T);
+          continue;
+        }
+        let k = 0;
+        while (u[k] === u[(k + 1) % 3] || u[k] === u[(k + 2) % 3]) k++;
+        const a = T[k],
+          b = T[(k + 1) % 3],
+          c = T[(k + 2) % 3],
+          p = at(a, b),
+          q = at(a, c),
+          o = +!u[k],
+          w = 1 - o;
+        I.push(a, p + o, q + o, p + w, b, c, p + w, c, q + w);
+      }
+      const N_ = n + CUT.length * 2;
+      for (const k in G.attributes) {
+        const A = G.attributes[k],
+          s = A.itemSize,
+          o = new A.array.constructor(N_ * s);
+        o.set(A.array);
+        CUT.forEach(([a, b, t], i) => {
+          for (let j = 0; j < 2 * s; j++) {
+            const c = j % s,
+              w = /^s|mu/.test(k);
+            o[(n + i * 2) * s + j] = w ? A.array[a * s + c] : mix(A.array[a * s + c], A.array[b * s + c], t);
+          }
+        });
+        G.setAttribute(k, new THREE.BufferAttribute(o, s));
+      }
+      G.setAttribute('jq', new THREE.BufferAttribute(new Float32Array(j0.concat(jq)), 4));
+      G.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
+    }
     // inside: dusty pink, warm and dark in the depth, paler toward the rim where light comes through; fine veins branch over it
     const EARC = `
   float eN(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+vec2(1.),vec2(127.1,311.7))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
@@ -2614,7 +2802,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
   `;
     const VS =
       SKIN +
-      `attribute vec3 col,fuv;varying vec3 N,C,W,F,Q;void main(){mat4 M=skM();Q=position;F=fuv;C=col;vec3 p=(M*vec4(earP(jawP(position)),1.)).xyz,n=normalize(mat3(M)*earR(normal,earN(position)));p+=n*bulge();N=mat3(modelMatrix)*n;vec4 w=modelMatrix*vec4(p,1.);w.y=max(w.y,.012);W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+      `attribute vec4 jq;attribute vec3 col,fuv;varying vec3 N,C,W,F,Q;void main(){mat4 M=skM();Q=position;F=fuv;C=col;float jk=jawK(position,jq);vec3 p=(M*vec4(earP(jawP(position,jk,jq.y)),1.)).xyz,n=normalize(mat3(M)*earR(jawN(position,normal,jk),earN(position)));p+=n*bulge();N=mat3(modelMatrix)*n;vec4 w=modelMatrix*vec4(p,1.);w.y=max(w.y,.012);W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
     const M = new THREE.ShaderMaterial({
       uniforms: U,
       side: THREE.DoubleSide,
@@ -2624,11 +2812,16 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
         SHD +
         EBT +
         EARC +
-        `uniform float uJaw;varying vec3 N,C,W,F,Q;void main(){gF=F.z;if(uJaw>.03){vec3 h=Q-vec3(0.,.62,1.55);float ax=abs(h.x),d=h.y-2.272+.30*ax;if(h.z>.55&&ax<.15&&d<.006&&d>-.016)discard;}vec3 v=normalize(cameraPosition-W),n=normalize(N);if(!gl_FrontFacing&&F.z<.6&&dot(n,v)<0.)n=-n;vec3 pc=face(F.xy);pc=mix(vec3(dot(pc,vec3(.3,.6,.1))),pc,.86);vec3 c=mix(C*mix(.92,1.,smoothstep(2.0,2.2,Q.z)*smoothstep(.30,.16,abs(Q.x))),pc,F.z);if(F.x<-.9){c=earC(F.x,F.y,c);}if(uJaw>.03){vec3 h=Q-vec3(0.,.62,1.55);float ax=abs(h.x),d=h.y-2.272+.30*ax;if(h.z<.42&&ax<.13&&h.y>2.13&&h.y<2.4){gl_FragColor=vec4(.035,.008,.009,1.);return;}if(h.z>.45)c=mix(c,vec3(.10,.035,.035),smoothstep(.05,.0,abs(d+.004))*smoothstep(.27,.19,ax)*smoothstep(.03,.3,uJaw));}if(uJaw>.03&&!gl_FrontFacing&&!(Q.y>3.25)){gl_FragColor=vec4(.035,.008,.009,1.);return;}float s=mix(shade(W+n*.10,.012,.17),1.,F.z*.82);{vec2 e=(vec2(F.x*1019.,(1.-F.y)*1359.)-vec2(611.,619.))/60.3;e.y=-e.y;float el=eyl(vec2(.874*e.x+.486*e.y,-.486*e.x+.874*e.y));{float in_=smoothstep(.35,-.75,e.x);c=mix(c,mix(vec3(.30,.235,.235),vec3(.15,.102,.106),in_),smoothstep(1.08,.98,el)*F.z*smoothstep(.80,.90,uLid));c=mix(c,vec3(.075,.045,.044),smoothstep(1.02,.86,el)*F.z*smoothstep(.80,.90,uLid));}}gl_FragColor=vec4(light(c,n,v,groundAO(W,n),s),1.);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`,
+        `varying vec3 N,C,W,F,Q;void main(){gF=F.z;vec3 v=normalize(cameraPosition-W),n=normalize(N);if(!gl_FrontFacing&&F.z<.6&&dot(n,v)<0.)n=-n;vec3 pc=face(F.xy);pc=mix(vec3(dot(pc,vec3(.3,.6,.1))),pc,.86);vec3 c=mix(C*mix(.92,1.,smoothstep(2.0,2.2,Q.z)*smoothstep(.30,.16,abs(Q.x))),pc,F.z);if(F.x<-.9){c=earC(F.x,F.y,c);}float s=mix(shade(W+n*.10,.012,.17),1.,F.z*.82);{vec2 e=(vec2(F.x*1019.,(1.-F.y)*1359.)-vec2(611.,619.))/60.3;e.y=-e.y;float el=eyl(vec2(.874*e.x+.486*e.y,-.486*e.x+.874*e.y));{float in_=smoothstep(.35,-.75,e.x);c=mix(c,mix(vec3(.30,.235,.235),vec3(.15,.102,.106),in_),smoothstep(1.08,.98,el)*F.z*smoothstep(.80,.90,uLid));c=mix(c,vec3(.075,.045,.044),smoothstep(1.02,.86,el)*F.z*smoothstep(.80,.90,uLid));}}gl_FragColor=vec4(light(c,n,v,groundAO(W,n),s),1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }`,
     });
+    // skin that shows between hairs is shaded as softly as the hair itself, except in the ears
+    M.fragmentShader = M.fragmentShader.replace(
+      'mix(shade(W+n*.10,.012,.17)',
+      'mix(mix(F.x<-.9?0.:.85,1.,shade(W+n*.10,.012,.17))',
+    );
     const o = new THREE.Mesh(G, M);
     o.frustumCulled = false;
     o.userData.bust = 1;
@@ -2659,7 +2852,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
     }
     const N = Math.round(COUNT * 0.385),
       Fr = new Fur(N, true),
-      ph = { uv: new Float32Array(N * 4), fw: new Float32Array(N) },
+      ph = { uv: new Float32Array(N * 4), fw: new Float32Array(N), jq: new Float32Array(N * 4) },
       MP = new Float64Array(N * 5);
     for (let c = 0; c < N; c++) {
       const r = R() * sum;
@@ -2702,7 +2895,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           q > 0.985 ||
           R() <
             (1 - 0.45 * ss(0.75, 0.35, g(BU.P, 3, 2))) *
-              mix(ss(0.25, 0.9, q), ss(0.03, 0.24, q), ss(0.5, 0.1, g(BU.P, 3, 2))) *
+              mix(ss(0.25, 0.9, q), ss(0.03, 0.24, q), ss(0.15, -0.25, g(BU.P, 3, 2))) *
               ss(0.66, 0.46, g(BU.P, 3, 2))
         )
           continue;
@@ -2745,13 +2938,13 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
       const bk = ss(0.42, -0.05, hz) * mix(0.45, 1, ss(3.0, 2.72, hy)) * (1 - ear),
         ck = ss(0.74, 0.42, hz) * ss(2.6, 2.38, hy) * (1 - fw * 0.8);
       len = mix(len, 0.205, Math.max(bk, ck));
-      len = mix(len, 0.36, ss(0.22, -0.12, hz) * ss(3.02, 2.82, hy) * (1 - ear));
-      len = mix(len, 0.62, ss(0.25, -0.15, hz) * ss(2.66, 2.3, hy));
+      len = mix(len, 0.3, ss(0.22, -0.12, hz) * ss(3.02, 2.82, hy) * (1 - ear));
+      len = mix(len, 0.42, ss(0.25, -0.15, hz) * ss(2.66, 2.3, hy));
       len = mix(len, nn[2] > 0.2 ? 0.03 : 0.04, ear);
-      if (hz > 0.4) len *= mix(0.4, 1, ss(1.1, 2.1, ed));
+      if (hz > 0.4) len *= mix(0.3, 1, ss(1.1, 2.3, ed));
       len = Math.min(len, 0.018 + dn * 0.16);
       {
-        const chin = ss(0.17, 0.08, X) * ss(0.62, 0.74, hz) * ss(2.07, 2.13, hy);
+        const chin = ss(0.17, 0.08, X) * ss(0.7, 0.78, hz) * ss(2.07, 2.13, hy);
         const j = hy + lowNoise(x, y, z, 11)[0] * 0.05 + (R() - 0.5) * 0.16,
           q = ss(2.23, 1.97, j) * ss(0.12, 0.3, hz) * (1 - 0.85 * chin);
         len = Math.max(len, (0.27 + 0.05 * Math.sin(x * 17 + z * 9)) * q);
@@ -2770,7 +2963,16 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           continue;
       }
       // the thick coat back there hides the dents of the skull in its shading too
-      const rnd = 0.85 * ss(0.3, 0.05, hz) * ss(3.12, 2.98, hy + 0.3 * Math.max(0, X - 0.2));
+      const rq = norm([hx, Math.max(0.4, hy - 2.42), hz - 0.3]),
+        rnd = Math.max(
+          0.85 * ss(0.3, 0.05, hz) * ss(3.12, 2.98, hy + 0.3 * Math.max(0, X - 0.2)),
+          // and so do hairs that grow from a fold and would face down or inward
+          ss(0.75, 0.4, dot(nn, rq)) *
+            ss(0.2, 0.28, Math.abs(x)) *
+            ss(2.25, 2.4, y - HO[1]) *
+            ss(0.6, 0.45, z - HO[2]) *
+            (1 - ear),
+        );
       //@EARS fur
       if (ek)
         len =
@@ -2785,7 +2987,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
         bs = ss(0.3 - sb_, -0.05 - sb_, hz) * ss(3.05, 2.82, hy) * (1 - ear),
         cs_ = ss(0.27, 0.4, X) * ss(2.86, 2.7, hy) * ss(0.92, 0.62, hz) * (1 - ear),
         soft = Math.max(bs, cs_);
-      len = mix(len, mix(0.18, 0.25, ss(2.95, 2.6, hy)) + 0.06 * ss(2.55, 2.3, hy), bs);
+      len = mix(len, mix(0.17, 0.25, ss(2.98, 2.6, hy)) + 0.06 * ss(2.55, 2.3, hy), bs);
       len = mix(
         len,
         0.1 + 0.05 * ss(2.4, 2.15, hy) + 0.08 * ss(0.62, 0.4, hz) * ss(2.75, 2.5, hy),
@@ -2795,6 +2997,20 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
       len = mix(len, 0.095, cb * 0.9 * (1 - fr * 0.6));
       len = mix(len, 0.17, ss(0.35, 0.9, cr) * (1 - bs) * (1 - cq));
       len = mix(len, 0.36, rf);
+      // the edge of the cheek puff: longer tips hang over the crease
+      len = mix(len, 0.22, 0.8 * ss(0.2, 0.6, cb) * ss(0.98, 0.7, cb) * ss(0.4, 0.2, hz));
+      // along the jaw it hangs free, over the first hairs of the chest: no edge between head and body
+      const jb =
+        ss(2.3, 2.12, hy + (R() - 0.5) * 0.08) *
+        ss(0.14, 0.28, X + 0.8 * Math.max(0, 0.74 - hz)) *
+        ss(-0.4, -0.1, hz) *
+        ss(0.1, 0.25, X + Math.max(0, hz)) *
+        (1 - ear);
+      len = mix(
+        len,
+        0.4 + 0.12 * ss(0.4, 0.1, hz) - 0.2 * ss(0.35, 0.55, hz) + 0.12 * lowNoise(x, y, z, 13)[1],
+        jb,
+      );
       len *= 0.55 + R() * 0.8;
       let f = norm([
         hx * 1.0,
@@ -2839,7 +3055,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           e = norm([lx(0.6 + 1.7 * fn, 0.75), -1, -0.68 * bs]);
         f = f.map((q, i) => mix(q, e[i], kf));
         const k = dot(f, nn) * (1 - rim) * (1 - 0.7 * rf);
-        f = norm(f.map((q, i) => mix(q - k * nn[i], [hx * 0.45, -1, 0.1 * ss(0, 0.4, hz)][i], 0.6 * rf)));
+        f = norm(f.map((q, i) => mix(q - k * nn[i], [hx * 0.9, -1, 0.1 * ss(0, 0.4, hz)][i], 0.75 * rf)));
       }
       const Lk = ss(0.12, 0.26, len) * Math.max(bs, cq, 0.8 * cs_) * (1 - cb),
         K4 = Lk > 0 ? inLock(x, y, z, nn, f, 0.125, 1.7) : NOLOCK;
@@ -2856,8 +3072,8 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
       len *= mix(1, 0.74 + 0.5 * ((gh * 31.3) % 1), lk);
       const nap = bk * ss(3.0, 2.7, hy),
         lf =
-          (0.16 + R() * 0.18 + 0.17 * lk) * (1 - 0.35 * cs_ * (1 - bs)) +
-          0.12 * nap -
+          (0.16 + R() * 0.18 + 0.17 * lk) * (1 - 0.35 * cs_ * (1 - bs)) * (1 - 0.6 * bs) +
+          0.04 * nap -
           0.25 * rim +
           0.7 * crn * ss(0.55, 0.35, hz),
         d0 = norm(f.map((q, i) => q + nn[i] * lf + K4.sv[i] * (K4.h - 0.5) * (1.1 + 0.6 * bs) * Lk)),
@@ -2868,10 +3084,10 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
               nn[i] *
                 (0.03 +
                   0.1 * R() +
-                  0.12 * lk * (1 - Lk) +
-                  0.1 * nap -
+                  0.12 * lk * (1 - Lk) -
+                  0.08 * nap -
                   0.12 * rim +
-                  (K4.h2 - 0.3) * (0.3 + 0.25 * bs) * Lk) +
+                  (K4.h2 - 0.3) * (0.3 - 0.2 * bs) * Lk) +
               K4.sv[i] * (K4.h1 - 0.5 + (K4.h - 0.5) * 1.2) * Lk +
               ((dl[i] - dn2 * nn[i]) * 1.3 * lk * (1 - 0.6 * Lk) + K4.sv[i] * K4.s * 1.25 * Lk) / len,
           ),
@@ -2882,7 +3098,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
         (0.96 + R() * 0.1) *
         mix(1, 0.92, clamp(Math.sqrt(bd) / 0.115 / 0.75) * lk) *
         (1 - 0.09 * Lk * ss(0.35, 0.95, Math.sqrt(K4.b) / 0.125)) *
-        (1 - 0.14 * cr);
+        (1 - 0.2 * cr);
       // cheeks are plush: short dense hair in small tufts, each leaning its own way and catching its own light
       const pl = cs_ * (1 - bs) * (1 - cq) * (1 - 0.6 * fw),
         [g5, h5, b5] = pl > 0.02 ? lockAt(x, y, z, 0.07) : [[x, y, z], 0.5, 0];
@@ -2909,19 +3125,43 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           br *= 1 - pl * (0.12 * clamp(Math.sqrt(b5) / 0.052) + 0.1 * ((h5 * 31.3) % 1) - 0.06);
         }
       }
-      const kn = 0.75 * ss(2.26, 2.12, hy) * ss(-0.15, 0.4, hz),
+      if (jb > 0)
+        for (let i = 0; i < 3; i++) {
+          d0[i] = mix(
+            d0[i],
+            [hx * (0.9 + 0.35 * ss(0.3, 0.05, hz)), -0.6, 0.4 * ss(0.2, 0.6, hz) - 0.25 * ss(0.1, -0.3, hz)][
+              i
+            ] +
+              no[i] * 0.12 +
+              (R() - 0.5) * 0.3,
+            0.85 * jb,
+          );
+          d1[i] = mix(
+            d1[i],
+            [
+              hx * (0.75 + 0.05 * ss(0.3, 0.05, hz)),
+              -0.9,
+              0.12 * ss(0.2, 0.6, hz) - 0.25 * ss(0.1, -0.3, hz),
+            ][i] +
+              K4.sv[i] * (K4.h1 - 0.5) * 0.7 * Lk +
+              (R() - 0.5) * 0.25,
+            0.85 * jb,
+          );
+        }
+      const kn = Math.max(0.75 * ss(2.26, 2.12, hy) * ss(-0.15, 0.4, hz), 0.9 * jb * ss(0.15, 0.5, hz)),
         [u0, v0] = buv(hx, hy, hz),
         T = [0, 1, 2].map((i) => (d0[i] * 0.5 + d1[i] * 0.5) * len),
         [u1, v1] = buv(hx + T[0], hy + T[1], hz + T[2]);
       ph.uv.set([u0, v0, u1 - u0, v1 - v0], n * 4);
       ph.fw[n] = fw * (1 - cq);
+      if (!ek) ph.jq.set(jawQ(hx, hy, hz), n * 4);
       MP.set([a, b, d, u, v], n * 5);
       Fr.add(
         [x, y, z],
         kn > 0
-          ? norm([mix(nn[0], hx * 1.2, kn), mix(nn[1], 0.3, kn), mix(nn[2], 1, kn)])
+          ? norm([mix(nn[0], hx * 1.2, kn), mix(nn[1], 0.45, kn), mix(nn[2], 1, kn)])
           : rnd > 0
-            ? norm(norm([hx, Math.max(0.12, hy - 2.42), hz - 0.4]).map((q, i) => mix(nn[i], q, rnd)))
+            ? norm(rq.map((q, i) => mix(nn[i], q, rnd)))
             : nn,
         d0,
         d1,
@@ -2930,15 +3170,16 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           (1 + 0.4 * pl) *
           (1 - 0.45 * cq) *
           mix(0.72, 1, ss(0.13, 0.26, dn)) *
+          (hz > 0.4 ? mix(0.35, 1, ss(1.2, 3.2, ed)) : 1) *
           clamp(Math.sqrt(216000 / COUNT), 1, 1.4) *
           (0.7 + 0.6 * R()) *
           (ek ? mix(1, 0.55, ss(0.1, 0.4, ev)) : 1),
         // soft shade her own shape throws: under the muzzle and jaw, in the whisker crease, beside the bridge of the nose
         clamp(
           1 -
-            0.4 * ss(2.25, 2.08, hy) * ss(0.25, 0.5, hz) * (1 - 0.5 * ss(0.2, 0.1, X) * ss(0.6, 0.75, hz)) -
+            0.55 * ss(2.2, 2.08, hy) * ss(0.45, 0.6, hz) * ss(0.35, 0.15, X) -
             0.45 *
-              Math.exp(-(((Math.hypot((hz - 0.4) / 0.33, (hy - 2.42) / 0.27) - 1.3) / 0.16) ** 2)) *
+              Math.exp(-(((Math.hypot((hz - 0.34) / 0.33, (hy - 2.42) / 0.27) - 1.3) / 0.16) ** 2)) *
               ss(0.6, 0.72, hz) *
               ss(2.5, 2.35, hy) *
               ss(0.2, 0.3, X) -
@@ -2948,7 +3189,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
           0.3,
           1,
         ),
-        1 - Lk * (0.11 + 0.06 * cq) * K4.pt,
+        (1 - Lk * (0.11 + 0.06 * cq) * K4.pt) * (1 - 0.28 * cr),
         { si: bsi, sw: bsw, mu: bmu, i: vi },
         [0, 1, 2].map(
           (k) => mix(g(cl, 3, k), [0.9, 0.893, 0.884][k], ek ? mix(1, 0.2, ss(0.02, 0.4, ev)) : wh) * br,
@@ -2957,7 +3198,7 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
     }
     const WN = 1426,
       Fw = new Fur(WN, true),
-      wh_ = { uv: new Float32Array(WN * 4), fw: new Float32Array(WN) },
+      wh_ = { uv: new Float32Array(WN * 4), fw: new Float32Array(WN), jq: new Float32Array(WN * 4) },
       wi = new Uint32Array(WN * 2),
       wm = new Float32Array(WN);
     Fw.fat = 1.7;
@@ -3063,7 +3304,15 @@ void main(){${ph ? 'gF=F.z;' : ''}vec3 v=normalize(cameraPosition-W),t=normalize
     cat.add(fu);
     const ra = fu.geometry.attributes.root;
     return () => {
+      const pa = G.attributes.position.array,
+        o = [0, 0, 0];
       Gr.apply(P, bfo, bhw, pa);
+      CUT.forEach(([a, b, t], i) => {
+        for (let j = 0; j < 6; j++)
+          pa[(n + i * 2) * 3 + j] = mix(pa[a * 3 + (j % 3)], pa[b * 3 + (j % 3)], t);
+      });
+      Gr.warp(HO[0], HO[1] + JH[0], HO[2] + JH[1], null, 0, 1, o);
+      U.uJH.value.set(o[1], o[2], LX * Gr.G.H);
       G.attributes.position.needsUpdate = true;
       const A = ra.array;
       for (let i = 0; i < Fr.n; i++) {
@@ -3197,10 +3446,10 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     wm.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, whU);
       s.vertexShader =
-        'uniform vec3 uWh;uniform float uPx;varying float vWa;\n' +
+        'uniform vec3 uWh;uniform vec4 uSq;uniform float uPx;varying float vWa;\n' +
         s.vertexShader.replace(
           '#include <begin_vertex>',
-          'vec3 transformed=position+normal*0.;{float r0=.0018*(1.-.93*uv.x),px=-(modelViewMatrix*vec4(position,1.)).z*uPx/projectionMatrix[1][1];transformed+=normal*max(0.,px-r0);vWa=clamp(r0/px*1.1,.24,1.)*(1.-smoothstep(.55,1.,uv.x)*.85);}transformed+=uWh*uv.x*uv.x;{float wy=(modelMatrix*vec4(transformed,1.)).y;transformed+=(vec3(0.,max(0.,.015-wy),0.)*mat3(modelMatrix));}',
+          'vec3 transformed=position+normal*0.;{float r0=.0018*(1.-.93*uv.x),px=-(modelViewMatrix*vec4(position,1.)).z*uPx/projectionMatrix[1][1];transformed+=normal*max(0.,px-r0);vWa=clamp(r0/px*1.1,.24,1.)*(1.-smoothstep(.55,1.,uv.x)*.85);}{float e=max(0.,abs(transformed.x)-.15);transformed+=uSq.z*e*vec3(-.30*sign(transformed.x),.30+(transformed.y-2.33)*min(1.,e*4.)*.5,.80);}transformed+=uWh*uv.x*uv.x;{float wy=(modelMatrix*vec4(transformed,1.)).y;transformed+=(vec3(0.,max(0.,.015-wy),0.)*mat3(modelMatrix));}',
         );
       s.fragmentShader =
         'varying float vWa;\n' +
@@ -3268,75 +3517,298 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     }
   }
 
-  // inside her mouth, only seen when she yawns
+  // inside her mouth, only seen when it opens: one closed bag sewn on along her lips, with gums, teeth and tongue
   const mouth = (() => {
-    const g = new THREE.Group(),
-      jaw = new THREE.Group();
+    const pos = [],
+      p2 = [],
+      jq = [],
+      col = [],
+      vk = [],
+      ix = [],
+      lin = (c) => c.map((v) => Math.pow(v, 2.2)),
+      put = (p, q, c, k, o = p) => (
+        pos.push(...p),
+        p2.push(...o),
+        jq.push(...q),
+        col.push(...c),
+        vk.push(...k),
+        pos.length / 3 - 1
+      ),
+      grid = (b, r, w) => {
+        for (let i = 0; i < r; i++)
+          for (let j = 0; j < w; j++) {
+            const a = b + i * (w + 1) + j;
+            ix.push(a, a + 1, a + w + 1, a + 1, a + w + 2, a + w + 1);
+          }
+      };
+    // the lip line, evened out and made the same on both sides. s: -1 right corner, 1 left corner
+    const line = (s) => {
+        let w = 0,
+          x = 0,
+          y = 0,
+          z = 0;
+        const X = Math.abs(s) * LX;
+        for (const l of LIP) {
+          const g = Math.exp(-(((Math.abs(l[3]) - X) / 0.008) ** 2));
+          w += g;
+          x += g * (Math.abs(l[0]) + X - Math.abs(l[3]));
+          y += g * l[1];
+          z += g * l[2];
+        }
+        return [(Math.sign(s) * x) / w, y / w, z / w];
+      },
+      NS = 48,
+      ring = Array.from({ length: NS + 1 }, (_, i) => {
+        const s = Math.sin((i / NS - 0.5) * Math.PI);
+        return { s, p: line(s) };
+      });
+    ring.forEach((r, i) => {
+      const a = ring[Math.max(0, i - 1)].p,
+        b = ring[Math.min(NS, i + 1)].p,
+        l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      r.n = [-(b[2] - a[2]) / l, (b[0] - a[0]) / l]; // straight out of the face
+    });
+    const rat = (s) => {
+        const f = ((Math.asin(clamp(s, -1, 1)) / Math.PI + 0.5) * NS) | 0;
+        return ring[Math.min(NS, f)];
+      },
+      q_ = (s, sg) => jawQ(s * LX, lipY(Math.abs(s) * LX), 0.7, sg);
+    // rows from the lips inward: out of the face, up from the lip edge, colour
+    const RIM = [
+        [-0.006, 0.011, [0.8, 0.66, 0.65]],
+        [0.002, 0.006, [0.71, 0.52, 0.52]],
+        [0.003, 0, [0.67, 0.46, 0.47]],
+        [-0.006, -0.003, [0.61, 0.4, 0.42]],
+        [-0.02, 0.002, [0.47, 0.28, 0.31]],
+        [-0.034, 0.004, [0.52, 0.32, 0.34]],
+        [-0.044, -0.004, [0.6, 0.39, 0.4]],
+        [-0.06, 0.008, [0.56, 0.36, 0.37]],
+      ],
+      ND = 22,
+      NR = RIM.length + ND;
+    for (const sg of [1, -1]) {
+      const b0 = pos.length / 3;
+      for (let i = 0; i < NR; i++)
+        for (const { s, p, n } of ring) {
+          const g = Math.sqrt(1 - s * s),
+            q = q_(s, sg),
+            c0 = Math.cos((s * Math.PI) / 2),
+            r = RIM[Math.min(i, RIM.length - 1)],
+            t = Math.max(0, (i - RIM.length + 1) / ND);
+          // further in the corners are rounder than at the lips
+          q[0] = mix(
+            q[0],
+            0.5 - 0.05 * Math.abs(s) - sg * 0.5 * Math.pow(1 - s * s, 0.45),
+            0.8 * ss(4, RIM.length + 3, i),
+          );
+          q[3] = q[0] - 0.45;
+          let x = p[0] + n[0] * r[0],
+            y = p[1] + sg * r[1] * g,
+            z = p[2] + n[1] * r[0],
+            c = r[2];
+          if (t > 0) {
+            const u = Math.sqrt(1 - t);
+            x = mix(x, s * LX * 0.9, ss(0, 0.2, t)) * (u < 0.01 ? 0 : 0.25 + 0.75 * u);
+            z = mix(mix(z, mix(0.66, 0.5, s * s), ss(0, 0.2, t)), 0.2, t);
+            y =
+              mix(mix(y, 2.225, ss(0, 0.2, t)), 2.25, t * t) +
+              sg *
+                c0 *
+                Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5) *
+                (sg > 0 ? 0.06 : 0.045) *
+                Math.sqrt(1 - t ** 8);
+            const dk = ss(0.15, 0.75, t),
+              ck = ss(0.45, 0.95, Math.abs(s));
+            c = [mix(0.55, 0.33, dk), mix(0.41, 0.18, dk), mix(0.42, 0.22, dk)].map(
+              (v) => v * mix(1, 0.72, ck),
+            );
+            if (sg < 0) c = c.map((v, k) => v * mix(1, [0.9, 0.82, 0.9][k], c0));
+          }
+          put(
+            [x, y, z],
+            q,
+            lin(c),
+            [s, t, sg > 0 ? 0 : 1],
+            [x - n[0] * 0.012, i < 3 ? p[1] : y, z - n[1] * 0.012],
+          );
+        }
+      grid(b0, NR - 1, NS);
+    }
+    // teeth: slim curved cones standing in the gum. a: along the lips, l: length, r: radius, b: how far behind the lip
+    const tooth = (sg, a, l, r, b, back, fl = 1) => {
+      for (const sd of [-1, 1]) {
+        const { p, n: N } = rat(a * sd),
+          n = norm([N[0], N[1], 0]),
+          q = q_(a * sd, sg),
+          b0 = pos.length / 3;
+        for (let i = 0; i <= 6; i++) {
+          const t = i / 6,
+            w = r * Math.pow(1 - t, fl > 1 ? 0.9 : 0.62) * (1 - 0.15 * t);
+          for (let j = 0; j <= 8; j++) {
+            const h = (j / 8) * Math.PI * 2;
+            put(
+              [
+                p[0] - n[0] * b + n[1] * Math.cos(h) * w * fl - n[0] * Math.sin(h) * w,
+                p[1] + sg * (0.006 - (l + 0.006) * t),
+                p[2] - n[1] * b - n[0] * Math.cos(h) * w * fl - n[1] * Math.sin(h) * w - back * t * t,
+              ],
+              q,
+              lin(
+                [0.88, 0.83, 0.74].map(
+                  (v, k) => v * mix([0.72, 0.52, 0.5][k], mix(1, 0.8, ss(0.4, 0.8, a)), ss(0, 0.4, t)),
+                ),
+              ),
+              [a * sd, t, 2],
+              [p[0] - n[0] * b, p[1] + sg * 0.012 * (1 - t), p[2] - n[1] * b].map((q, k) =>
+                mix(
+                  q,
+                  [p[0] - n[0] * b + Math.cos(h) * w, p[1] - sg * l * t, p[2] - n[1] * b + Math.sin(h) * w][
+                    k
+                  ],
+                  0.4,
+                ),
+              ),
+            );
+          }
+        }
+        grid(b0, 6, 8);
+      }
+    };
+    tooth(1, 0.33, 0.078, 0.0085, 0.046, 0.026);
+    tooth(-1, 0.27, 0.056, 0.008, 0.05, 0.016);
+    for (const k of [0, 1, 2]) {
+      tooth(1, 0.03 + k * 0.055, 0.009 + 0.003 * (k > 1), 0.0045, 0.04, 0, 1.3);
+      tooth(-1, 0.022 + k * 0.042, 0.007, 0.0035, 0.044, 0, 1.3);
+    }
+    tooth(1, 0.52, 0.012, 0.005, 0.052, 0.002, 1.3);
+    tooth(1, 0.64, 0.024, 0.0065, 0.062, 0.004, 1.9);
+    tooth(1, 0.76, 0.024, 0.007, 0.075, 0.006, 2.2);
+    tooth(-1, 0.57, 0.018, 0.0065, 0.062, 0.002, 2);
+    tooth(-1, 0.72, 0.024, 0.0075, 0.072, 0.004, 2.4);
+    // tongue: long and thick, sides curled up, a soft groove, the tip rounded and lying over her lower teeth. Out for a lick it is slim and turns up to the nose
+    {
+      const path = (a) => new THREE.CatmullRomCurve3(a.map(([z, y]) => new V(0, y, z))),
+        rest = path([
+          [0.2, 2.2],
+          [0.36, 2.27],
+          [0.52, 2.3],
+          [0.64, 2.285],
+          [0.72, 2.265],
+          [0.77, 2.25],
+          [0.79, 2.215],
+        ]),
+        lick = path([
+          [0.42, 2.19],
+          [0.62, 2.235],
+          [0.76, 2.265],
+          [0.87, 2.285],
+          [0.94, 2.33],
+          [0.965, 2.4],
+          [0.95, 2.47],
+        ]),
+        nu = 28,
+        nv = 30,
+        b0 = pos.length / 3;
+      for (let i = 0; i <= nv; i++)
+        for (let j = 0; j <= nu; j++) {
+          const v = Math.sin((i / nv) * Math.PI * 0.5),
+            h = (j / nu) * Math.PI * 2,
+            u = Math.cos(h),
+            up = Math.sin(h),
+            tip = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (v - 0.45) / 0.55), 2.7))),
+            W = 0.128 * mix(0.8, 1, ss(0, 0.4, v)) * tip,
+            gr = Math.exp(-((u / 0.3) ** 2)) * ss(0, 0.3, v) * ss(0.92, 0.65, v),
+            o = rest.getPoint(v),
+            f = rest.getTangent(v),
+            th =
+              up * 0.03 * Math.pow(tip, 0.7) +
+              0.045 * u * u * tip * ss(1, 0.6, v) -
+              (up > 0 ? 0.022 * gr * up : 0),
+            ot = lick.getPoint(v),
+            ft = lick.getTangent(v),
+            t2 = Math.sqrt(Math.max(0, 1 - Math.pow(ss(0.6, 1, v), 2.2))),
+            tt = up * 0.012 * t2 + 0.012 * u * u * t2,
+            a = [u * W, o.y + f.z * th, o.z - f.y * th],
+            b = [u * 0.056 * t2, ot.y + ft.z * tt, ot.z - ft.y * tt],
+            dk = ss(0.62, 0.05, v),
+            rd = Math.max(ss(0.65, 1, v), ss(0.55, 1, Math.abs(u))),
+            c = [
+              mix(mix(0.62, 0.67, rd), 0.33, dk),
+              mix(mix(0.37, 0.33, rd), 0.13, dk),
+              mix(mix(0.41, 0.36, rd), 0.18, dk),
+            ].map((k) => k * (1 - 0.14 * gr));
+          put(a, [mix(0.1, 1, ss(0, 0.85, v)), 0, 0, 0], lin(c), [u, v, 3], b);
+        }
+      grid(b0, nv, nu);
+    }
+    const G = new THREE.BufferGeometry(),
+      A = (k, a, s) => G.setAttribute(k, new THREE.Float32BufferAttribute(a, s)),
+      swing = (o, p, k, a, h) => {
+        const c = Math.cos(a),
+          s = Math.sin(a),
+          y = p[k + 1] - h[0],
+          z = p[k + 2] - h[1];
+        o[k] = p[k];
+        o[k + 1] = h[0] + y * c - z * s;
+        o[k + 2] = h[1] + y * s + z * c;
+      };
+    // normals belong to the open mouth; they are kept turned back with each point's own share of the swing
+    const P_ = new Float32Array(pos.length),
+      N_ = new Float32Array(pos.length);
+    for (let k = 0; k < pos.length; k += 3) swing(P_, pos, k, JA * jq[(k / 3) * 4], JH);
+    A('position', P_, 3);
+    G.setIndex(ix);
+    G.computeVertexNormals();
+    // the two halves meet at the corners without a crease
+    {
+      const n = G.attributes.normal.array;
+      for (let i = 0; i < NR; i++)
+        for (const j of [0, NS]) {
+          const a = (i * (NS + 1) + j) * 3,
+            b = a + NR * (NS + 1) * 3,
+            q = norm([0, 1, 2].map((k) => n[a + k] - n[b + k]));
+          for (let k = 0; k < 3; k++) n[b + k] = -(n[a + k] = q[k]);
+        }
+    }
+    for (let k = 0; k < pos.length; k += 3)
+      swing(N_, G.attributes.normal.array, k, -JA * jq[(k / 3) * 4], [0, 0]);
+    A('position', pos, 3);
+    A('normal', N_, 3);
+    A('p2', p2, 3);
+    A('jq', jq, 4);
+    A('col', col, 3);
+    A('vk', vk, 3);
+    const uTg = { value: 0 },
+      M = new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        uniforms: { ...U, uJH: { value: new V(...JH, LX) }, uTg },
+        vertexShader:
+          JAW +
+          `uniform float uTg;attribute vec4 jq;attribute vec3 p2,col,vk;varying vec3 N,C,W,K;void main(){C=col;K=vk;float k=jawK(vec3(vk.x*uJH.z,0.,0.),jq);vec3 p=mix(position,p2,vk.z>2.5?uTg:smoothstep(.5,.1,uJaw));if(vk.z>2.5)p.yz-=vec2(.055,.16*vk.y)*smoothstep(.75,.15,uJaw)*(1.-uTg);N=mat3(modelMatrix)*jawN(p,normal,k);vec4 w=modelMatrix*vec4(jawP(p,k,jq.y),1.);W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+        fragmentShader:
+          LIT +
+          `uniform float uTg;uniform float uJaw;varying vec3 N,C,W,K;void main(){vec3 v=normalize(cameraPosition-W),n=normalize(N),c=C;if(dot(n,v)<0.)n=-n;float sm=smoothstep(.12,.55,uJaw);float ao=1.,sp=mix(.08,.02,smoothstep(.0,.15,K.y)),ph=60.;
+   if(K.z<.5){float q=smoothstep(.04,.1,K.y)*smoothstep(.5,.36,K.y)*smoothstep(.62,.35,abs(K.x)),r=sin((K.y+.07*K.x*K.x)*150.);c*=1.+.13*q*r;ao=mix(1.,.05,smoothstep(.1,.72,K.y));}
+   else if(K.z<1.5)ao=mix(1.,.08,smoothstep(.02,.55,K.y));
+   else if(K.z<2.5){sp=.3;ph=60.;}
+   else{ao=mix(.12,1.,smoothstep(.1,.62,K.y));sp=.16;ph=34.;c*=.94+.12*fract(sin(dot(floor(K.xy*vec2(46.,90.)),vec2(12.9,78.2)))*43758.5);}
+   if(K.z<1.5)ao*=mix(1.,.6,smoothstep(.55,1.,abs(K.x))*smoothstep(0.,.08,K.y))*mix(1.,mix(.12,1.,sm),smoothstep(0.,.05,K.y))*mix(.6,1.,sm);else ao*=mix(1.,mix(.22,1.,sm),K.z>2.5?1.-uTg*smoothstep(.45,.7,K.y):.5);
+   vec3 o=light(c,n,v,ao,mix(.35,1.,ao))*mix(.5,1.,ao);if(K.z>2.5)o*=mix(1.,mix(.3,1.,smoothstep(.05,.45,uJaw)),1.-uTg*smoothstep(.45,.7,K.y));o+=vec3(1.,.97,.95)*uKC*sp*ao*pow(max(0.,dot(n,normalize(uKey+v))),ph);gl_FragColor=vec4(o,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }`,
+      }),
+      g = new THREE.Mesh(G, M);
+    g.frustumCulled = false;
+    g.userData.wh = 1;
     g.visible = false;
     H.add(g);
-    g.add(jaw);
-    jaw.position.set(0, 2.33, 0.4);
-    const M = (c, ro, s) =>
-      new THREE.MeshPhysicalMaterial({
-        color: c,
-        roughness: ro,
-        side: s || THREE.FrontSide,
-        envMapIntensity: 0.7,
-      });
-    const pk = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 32, 24),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        uniforms: { uKC: U.uKC },
-        vertexShader:
-          'varying vec3 P;void main(){P=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader:
-          'uniform vec3 uKC;varying vec3 P;void main(){if(P.y<-.35&&(P.z>-.55||P.y<-.50))discard;float f=smoothstep(-1.,.75,P.z);vec3 c=mix(vec3(.05,.008,.010),vec3(.50,.17,.17),f)*(1.+.10*sin(P.z*34.)*step(.2,P.y));gl_FragColor=vec4(c*uKC,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
-      }),
-    );
-    g.add(pk);
-    const to = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), M(0xb4545f, 0.38));
-    jaw.add(to);
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), M(0x7d2f36, 0.5, THREE.BackSide));
-    fl.position.set(-0.007, -0.062, 0.25);
-    fl.scale.set(0.2, 0.075, 0.235);
-    jaw.add(fl);
-    const tp = to.geometry.attributes.position;
-    for (let i = 0; i < tp.count; i++) {
-      const X = tp.getX(i),
-        Z = tp.getZ(i);
-      tp.setX(i, X * (1 - 0.22 * Math.max(0, Z)));
-      tp.setY(i, tp.getY(i) + 1.1 * X * X - 0.9 * Math.exp(-X * X * 40) * (tp.getY(i) > 0 ? 1 : 0));
-    }
-    to.geometry.computeVertexNormals();
-    const tm = M(0xf6efdf, 0.25);
-    const cone = (p, x, y, z, l, r, up) => {
-      const o = new THREE.Mesh(new THREE.ConeGeometry(r, l, 10), tm);
-      o.position.set(x, y + (up ? l / 2 : -l / 2), z);
-      if (!up) o.rotation.x = Math.PI;
-      p.add(o);
-    };
-    for (const s of [-1, 1]) {
-      cone(g, s * 0.062, 2.262, 0.845, 0.085, 0.013, 0);
-      cone(jaw, s * 0.047 - 0.007, -0.085, 0.43, 0.062, 0.011, 1);
-      for (let k = 0; k < 3; k++) {
-        cone(g, s * (0.01 + k * 0.016) - 0.007, 2.268, 0.875 - k * 0.004, 0.018, 0.007, 0);
-        cone(jaw, s * (0.007 + k * 0.012) - 0.007, -0.082, 0.452 - k * 0.003, 0.014, 0.006, 1);
-      }
-      for (let k = 0; k < 2; k++) cone(jaw, s * (0.085 + k * 0.012), -0.085, 0.3 - k * 0.09, 0.035, 0.02, 1);
-    }
-    g.traverse((o) => (o.userData.wh = 1));
     return {
       set(j, tg) {
-        g.visible = j > 0.03 || tg > 0.03;
-        if (!g.visible) return;
-        jaw.rotation.x = j * 0.6;
-        pk.position.set(-0.007, 2.268 - 0.085 * j, 0.58);
-        pk.scale.set(0.225, 0.02 + 0.165 * j, 0.3);
-        const l = tg > 0.03 && j < 0.1;
-        to.position.set(-0.007, l ? -0.1 : -0.07, l ? 0.4 + 0.12 * tg : 0.3);
-        to.scale.set(l ? 0.045 : 0.085, l ? 0.012 : 0.018, l ? 0.155 : 0.215);
-        to.rotation.x = l ? 0.35 : -0.12 * j;
+        // the tongue cannot come out of a shut mouth
+        U.uJaw.value = Math.max(j, 0.13 * Math.min(1, tg * 4));
+        uTg.value = ss(0, 0.6, tg) * ss(0.4, 0.15, j);
+        g.visible = U.uJaw.value > 0.002 && layerName === 'coat';
       },
     };
   })();
@@ -3434,6 +3906,8 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     'tup',
     'fl',
     'fr',
+    'sq',
+    'tg',
   ];
   let lastOut = null,
     lastAct = null,
@@ -3441,6 +3915,8 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     offT = 0;
   const ease = (P, dt) => {
     P.tup = P.tup || 0;
+    P.tg = P.tg || 0;
+    P.sq = P.sq || [0, 0, 0];
     const A = life.act;
     if (A !== lastAct && lastOut) {
       off = {};
@@ -3701,6 +4177,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     physics(P, dt);
     const EX = PH.ear[0][0],
       EY = PH.ear[0][1];
+    const EY_ = 0.6;
     for (const sd of [-1, 1]) {
       const er = P.er,
         f =
@@ -3712,13 +4189,13 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
           ss(0.62, 0.97, Math.sin(t * 0.31 + (sd > 0 ? 0 : 2.4))) *
           clamp(P.ey) *
           (1 - clamp(Math.abs(P.er) * 2)),
-        ex = -slow * 0.12 - er * 0.3 + EX,
-        ey = f + lz + slow * 0.15 + er * 0.42;
+        ex = -slow * 0.12 - er * 0.3 + P.sq[1] * 0.4 + EX,
+        ey = f + lz + slow * 0.15 + er * 0.42 + P.sq[1] * EY_;
       sd > 0
         ? ((U.uEar.value.x = ex), (U.uEar.value.y = ey + EY))
         : ((U.uEar.value.z = ex), (U.uEar.value.w = -ey + EY));
     }
-    U.uJaw.value = P.jw;
+    U.uSq.value.set(...P.sq, 0);
     U.uLid.value = eyeU[0].uOpen.value;
     mouth.set(P.jw, P.tg || 0);
     for (let i = 0; i < NB; i++) {

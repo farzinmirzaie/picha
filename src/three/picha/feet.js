@@ -179,7 +179,7 @@ const AIR = {
   },
 };
 // she loads for longer than she flies
-export const leapRate = (t) => mix(0.55, 1, ss(0.1, 0.2, t));
+export const leapRate = (t) => mix(0.55, 1, ss(0.08, 0.32, t));
 const RY = [
   [0.35, 0],
   [0.42, 0.1],
