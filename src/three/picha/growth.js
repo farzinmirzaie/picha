@@ -5,7 +5,7 @@ import * as S from './sculpt.js';
 const { ss, mix, clamp, BONES, ID } = S;
 export const K = 10,
   C = { fur: 1.5 }; // snug tape still sits on ~1.5 cm of flattened coat in total
-const zT = -1.55 - S.XT,
+const zT = S.TS,
   zN = 0.9,
   jh = BONES[ID.head].b;
 export const G = { B: 1, L: 1, T: 1, H: 1, chest: 1, belly: 1, neck: 1, f: 1 };
@@ -91,7 +91,7 @@ export class Tape {
     for (let i = 0; i < P.length; i += 3) {
       const [x, y, z] = [P[i], P[i + 1], P[i + 2]];
       if (Math.abs(z - 0.24) < 0.03 && y > 1.2) this.set.chest.push(i);
-      if (Math.abs(S.zi(z) + 0.33) < 0.03 && y > 1.2) this.set.belly.push(i);
+      if (Math.abs(S.zi(z) + 0.1) < 0.03 && y > 1.2) this.set.belly.push(i);
       if (Math.abs((y - NC[1]) * NN[1] + (z - NC[2]) * NN[2]) < 0.03 && z > 0.7 && y > 2)
         this.set.neck.push(i);
     }

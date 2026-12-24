@@ -286,7 +286,7 @@ export async function createPicha({
   #define jawB jawL
   // sitting up, the fur below her jaw bunches into folds: how far the surface under the hair gives way for them
   float sitK(){return smoothstep(.1,.55,texelFetch(uBT,ivec2(${S.ID.chest * 3 + 1},0),0).z);}
-  float bunch(vec3 p){return .13*smoothstep(.75,.95,p.z)*smoothstep(1.85,2.1,p.y)*smoothstep(2.74,2.55,p.y)*smoothstep(.46,.28,abs(p.x))*sitK()*(1.-smoothstep(0.,.3,uJaw));}
+  float bunch(vec3 p){return .07*smoothstep(.75,.95,p.z)*smoothstep(1.85,2.1,p.y)*smoothstep(2.74,2.55,p.y)*smoothstep(.46,.28,abs(p.x))*sitK()*(1.-smoothstep(0.,.3,uJaw));}
   `;
   const SHD = `
 #ifndef UN
@@ -372,14 +372,18 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   const coatT = (i, x, y, z) => {
     const w = regW(i),
       lgF =
-        mix(0.014, 0.068, ss(0.17, 0.42, y)) +
-        0.1 * ss(0.55, 1.15, y) * (1 - 0.7 * ss(0, -0.6, nor[i * 3 + 2])) +
-        0.02 * ss(0.3, 0.8, Math.abs(nor[i * 3])) * ss(0.5, 1, y),
+        mix(0.014, 0.056, ss(0.13, 0.34, y)) +
+        // a wedge from the shoulder down: deep at the elbow, front and back, and narrowing evenly to the wrist
+        ss(0.45, 1.3, y) * (0.06 + 0.08 * Math.abs(nor[i * 3 + 2])),
       lgH =
         mix(0.014, 0.07, ss(0.17, 0.42, y)) +
         0.03 * Math.exp(-(((y - 0.55) / 0.25) ** 2)) +
-        (0.06 + 0.05 * ss(0.3, 0.8, Math.abs(nor[i * 3]))) * ss(0.6, 1.05, y) +
-        0.1 * ss(-0.1, -0.8, nor[i * 3 + 2]) * ss(0.5, 0.85, y),
+        // trousers down to the hock, then a clear step to the short hair of the foot
+        (0.1 + 0.09 * ss(0, 0.6, -nor[i * 3] * Math.sign(x))) * ss(0.76, 0.94, y) -
+        // over the knee it runs on into the coat of the thigh, without a step
+        (0.07 * ss(0, 0.6, nor[i * 3 + 2]) + 0.05 * ss(0.3, 0.8, nor[i * 3] * Math.sign(x))) *
+          ss(0.95, 1.2, y) +
+        0.08 * ss(-0.1, -0.8, nor[i * 3 + 2]) * ss(0.8, 0.98, y),
       neck = ss(0.45, 1.05, z) * ss(2.15, 2.6, y),
       n = [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]],
       chest = ss(0.5, 1.1, z) * ss(1.3, 1.8, y),
@@ -388,11 +392,16 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       mix(0.19, 0.13, neck * ss(-0.1, 0.5, n[1])) +
       0.05 * chest * (1 - 0.45 * neck) * mix(0.2, 1, ss(-0.2, 0.4, n[2])) +
       0.08 * belly * mix(-1.1, 1, ss(-0.5, 0.45, z)) +
-      0.1 * ss(-1.5, -2.1, z) * ss(0.2, -0.5, n[2]);
+      0.02 * ss(-1.5, -2.1, z) * ss(0.2, -0.5, n[2]) -
+      // the knee and the flank fold reach further forward now, the hollow behind the elbow is filled
+      0.05 * ss(-1.0, -0.75, z) * ss(-0.1, -0.4, z) * ss(1.95, 1.65, y) -
+      0.05 * ss(1.65, 1.4, y) * ss(0.2, 0.4, z) * ss(0.8, 0.55, z);
     // feathered trousers behind the thigh, a flatter knee, no wing behind the elbow
     const thigh =
-      ss(-0.5, -0.8, z) * 0.16 * ss(-0.2, -0.8, n[2]) * ss(0.9, 1.15, y) * ss(1.95, 1.55, y) -
-      (0.08 * ss(0.1, 0.6, n[2]) + 0.05 * ss(0.4, 0.8, Math.abs(n[0]))) *
+      ss(-0.5, -0.8, z) * 0.05 * ss(-0.2, -0.8, n[2]) * ss(1.05, 1.3, y) * ss(1.95, 1.55, y) -
+      // two cushions: between them the coat sinks into the fold
+      0.16 * ss(0.13, 0.02, Math.abs(m.P[i * 3])) * ss(0, -0.5, n[2]) * ss(-1.3, -1.6, z) * ss(2.0, 1.85, y) -
+      (0.08 * ss(0.1, 0.6, n[2]) + 0.015 * ss(0.4, 0.8, Math.abs(n[0]))) *
         ss(1.7, 1.3, y) *
         ss(-0.35, -0.6, z) -
       0.08 * ss(-0.1, -0.6, n[2]) * ss(1.7, 1.4, y) * ss(0.3, 0.5, z);
@@ -400,7 +409,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       w[1] * (tr + thigh) +
         w[2] * lgF +
         w[3] * lgH +
-        w[4] * (0.004 + 0.13 * ss(-3.4, -2.0, z) + 0.06 * ss(-2.1, -1.75, z)),
+        w[4] * (0.04 + 0.19 * ss(-4.0, -3.3, z) + 0.03 * ss(-2.3, -1.75, z)),
       -0.1,
       ss(0.35, 0.75, w[0]) * ss(2.0, 2.2, y - S.HO[1]),
     );
@@ -462,9 +471,30 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         ss(0.3, 0.12, Math.abs(x)) *
         ss(1.9, 1.6, y) *
         ss(0.2, 0.6, z);
+    // the ruff is full round the neck and ends a hand below the chin; under it breast and upper arms lie in short coat
+    {
+      const W = regW(i),
+        nz = nor[i * 3 + 2],
+        nx = Math.abs(nor[i * 3]),
+        up = ss(0.25, 0.7, nor[i * 3 + 1] - 0.5 * nz),
+        q = ss(1.65, 2.1, y),
+        front = mix(mix(0.16, 0.31, ss(1.4, 1.75, y)), 0.49, q),
+        under = ss(-0.25, -0.7, nor[i * 3 + 1]) * ss(1.9, 1.6, y),
+        side = mix(0.17, 0.36, ss(1.95, 2.35, y)),
+        f = W[1] * ss(0.35, 0.75, z) * ss(1.1, 1.3, y) * (1 - ss(0.1, 0.6, W[0]));
+      occ[i * 2 + 1] = mix(
+        occ[i * 2 + 1],
+        mix(
+          mix(side, front, ss(0.35, 0.85, nz)),
+          mix(mix(0.23, 0.08, ss(2.5, 3.0, y)), 0.14, under),
+          Math.max(up, under),
+        ),
+        f * Math.max(up, under, ss(0.15, 0.5, Math.max(nz, nx))),
+      );
+    }
     // behind her neck the coat thins out, so her head hair falls over it without a rim
     if (occ[i * 2 + 1] > 0)
-      occ[i * 2 + 1] *= 1 - 0.65 * ss(0.05, 0.95, y - 2.25 + (z - 0.75)) * ss(0.3, -0.35, nor[i * 3 + 2]);
+      occ[i * 2 + 1] *= 1 - 0.15 * ss(0.05, 0.95, y - 2.25 + (z - 0.75)) * ss(0.3, -0.35, nor[i * 3 + 2]);
     const de = eyeD(x, y, z),
       dn = Math.hypot(x * 0.9, y - HO[1] - NOSE[1], z - HO[2] - NOSE[2]);
     const pk = Math.max(
@@ -473,6 +503,52 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       (1 - ss(0.03, 0.07, y)) * 0.75,
     );
     col.set([mix(0.92, 0.86, pk), mix(0.895, 0.6, pk), mix(0.87, 0.57, pk)], i * 3);
+  }
+  // the coat lies over the hollows between her muscles: it stands off along evened-out normals, and its surface is evened out too
+  const cn = nor.slice();
+  {
+    const I = m.I,
+      n = new Float32Array(nv),
+      T = new Float32Array(nv * 3),
+      K = new Float32Array(nv),
+      even = (A, it, to) => {
+        for (; it--; to && to(A)) {
+          T.fill(0);
+          for (let i = 0; i < I.length; i += 3) {
+            const a = I[i] * 3,
+              b = I[i + 1] * 3,
+              c = I[i + 2] * 3;
+            for (let q = 0; q < 3; q++) {
+              T[a + q] += A[b + q];
+              T[b + q] += A[c + q];
+              T[c + q] += A[a + q];
+            }
+          }
+          for (let i = 0; i < nv; i++)
+            for (let q = i * 3, e = q + 3; q < e; q++) A[q] += K[i] * (T[q] / n[i] - A[q]);
+        }
+      };
+    for (const i of I) n[i]++;
+    for (let i = 0; i < nv; i++) {
+      const w = regW(i);
+      K[i] = n[i]
+        ? 0.7 * (1 - ss(0.02, 0.3, w[0])) * (1 - ss(0.1, 0.5, w[4])) * ss(0.35, 0.7, m.P[i * 3 + 1])
+        : 0;
+    }
+    even(cn, 28);
+    for (let i = 0; i < nv; i++) {
+      const l = Math.hypot(cn[i * 3], cn[i * 3 + 1], cn[i * 3 + 2]) || 1;
+      for (let q = 0; q < 3; q++) cn[i * 3 + q] /= l;
+    }
+    const C = new Float32Array(nv * 3);
+    for (let i = 0; i < nv * 3; i++) C[i] = m.P[i] + cn[i] * occ[((i / 3) | 0) * 2 + 1];
+    even(C, 10);
+    for (let i = 0; i < nv; i++)
+      if (K[i]) {
+        let t = 0;
+        for (let q = i * 3; q < i * 3 + 3; q++) t += (C[q] - m.P[q]) * cn[q];
+        occ[i * 2 + 1] = mix(occ[i * 2 + 1], Math.max(t, 0.02), K[i] / 0.7);
+      }
   }
   // living positions: the bind pose reshaped to her current measurements
   const tape = new Gr.Tape(D.sP, D.sI),
@@ -485,6 +561,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   for (const [k, a, n] of [
     ['position', LP, 3],
     ['normal', nor, 3],
+    ['cn', cn, 3],
     ['col', col, 3],
     ['occ', occ, 2],
     ['fuv', fuv, 3],
@@ -500,8 +577,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       side: THREE.DoubleSide,
       vertexShader:
         (rig ? SKIN : '') +
-        `attribute vec3 col,fuv;attribute vec2 occ;uniform float uCoat;varying vec3 N,C,W,Q,F;varying vec2 O;varying float B;
-  void main(){Q=position;F=fuv;B=0.;${rig ? 'B=bunch(position);mat4 M=skM();float ji;vec3 n=normalize(mat3(M)*normal),p=jawB((M*vec4(position,1.)).xyz+jig(position)+n*(bulge()+(occ.y-mix(.12,.04,smoothstep(2.55,2.85,position.y))*smoothstep(.07,.3,occ.y)-.013*smoothstep(.16,.32,position.y)*smoothstep(1.05,.75,position.y)-1.1*B*smoothstep(.1,.25,occ.y))*uCoat),ji);B-=.36*sitK()*smoothstep(.65,.35,length(position.yz-vec2(1.2,-2.)))+.13*sitK()*smoothstep(.26,.1,length(position.yz-vec2(1.27,-1.48)));p+=n*.12*sitK()*smoothstep(.26,.1,length(position.yz-vec2(1.27,-1.48)))*uCoat;' : 'vec3 p=position,n=normal;'}
+        `attribute vec3 col,fuv,cn;attribute vec2 occ;uniform float uCoat;varying vec3 N,C,W,Q,F;varying vec2 O;varying float B;
+  void main(){Q=position;F=fuv;B=0.;${rig ? 'B=bunch(position);mat4 M=skM();float ji;vec3 n=normalize(mat3(M)*mix(normal,cn,uCoat)),p=jawB((M*vec4(position,1.)).xyz+jig(position)+n*(bulge()+(occ.y-mix(.06,.04,smoothstep(2.55,2.85,position.y))*smoothstep(.07,.3,occ.y)-.013*smoothstep(.16,.32,position.y)*smoothstep(1.05,.75,position.y)-1.1*B*smoothstep(.1,.25,occ.y))*uCoat),ji);B-=.36*sitK()*smoothstep(.65,.35,length(position.yz-vec2(1.2,-2.)))+.13*sitK()*smoothstep(.26,.1,length(position.yz-vec2(1.27,-1.48)));p+=n*.12*sitK()*smoothstep(.26,.1,length(position.yz-vec2(1.27,-1.48)))*uCoat;' : 'vec3 p=position,n=normal;'}
   N=mat3(modelMatrix)*n;C=col;O=occ;vec4 w=modelMatrix*vec4(p,1.);${rig ? 'w.y=max(w.y,.012);' : ''}W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: depth
         ? 'void main(){gl_FragColor=vec4(1.);}'
@@ -510,8 +587,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           `uniform float uSkin;uniform sampler2D uFace;varying vec3 N,C,W,Q,F;varying vec2 O;varying float B;
   float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
   void main(){if(uSkin<.5&&O.y<mix(-.03,.075,step(2.98,Q.y)*step(Q.z,1.4)))discard;vec3 v=normalize(cameraPosition-W),n=normalize(N);float iv=uSkin<.5&&gl_FrontFacing&&Q.z<-.9&&Q.y<1.7?smoothstep(0.,-.2,dot(n,v)):0.;if(iv>0.||uSkin<.5&&!gl_FrontFacing&&Q.z<-.9&&Q.y<1.7)discard;if((!gl_FrontFacing||iv>0.)&&(uSkin>.5||Q.y<1.7))n=-n;vec4 ft=texture2D(uFace,F.xy);float fk=uSkin<.5?0.:F.z*smoothstep(.55,.95,ft.a)*.25;vec3 C2=C*.86;
-  if(uSkin<.5)C2=vec3(.865,.858,.849)*(1.-.14*smoothstep(1.4,1.05,Q.y))*(1.-1.7*B)*(.96+.05*n3(Q*9.)+.05*(n3(Q*vec3(60.,14.,60.))-.5))*(1.-iv*(.12+.22*n3(Q*vec3(50.,9.,50.))));if(uSkin>.5){float big=n3(Q*3.5),mid=n3(Q*14.),fine=n3(Q*90.);C2=mix(vec3(.90,.70,.65),vec3(.96,.80,.75),big*.6+mid*.4);float vn=abs(n3(Q*6.+n3(Q*11.)*1.4)-.5);C2=mix(C2,vec3(.72,.58,.68),smoothstep(.022,.0,vn)*.28);float pore=smoothstep(.80,.95,n3(Q*150.));C2*=1.-.10*pore;C2*=.94+.1*fine;C2=mix(C2,C,smoothstep(.2,.6,C.r-C.g)*.8);float fold=sin(Q.z*70.+n3(Q*8.)*9.)*smoothstep(.55,.8,n3(Q*2.4+3.));vec3 b=vec3(dFdx(fold),dFdy(fold),0.);n=normalize(n+(fine-.5)*.10+fold*.05*vec3(0.,.3,1.));C2+=pow(max(0.,dot(n,normalize(uKey+v))),18.)*.10;}
-  C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(light(C2,n,v,uSkin<.5?mix(.55,1.,O.x*groundAO(W,n)):mix(O.x,1.,fk*.7)*groundAO(W,n),mix(uSkin<.5?mix(.9,1.,shade(W+n*.17,.01,.11)):shade(W+n*.05,.004,.012),1.,fk*.35)),1.);
+  if(uSkin<.5)C2=vec3(.865,.858,.849)*(1.+.06*smoothstep(-.1,.6,n.y))*(1.-.14*smoothstep(1.4,1.05,Q.y))*(1.-.9*B)*(.96+.05*n3(Q*9.)+.05*(n3(Q*vec3(60.,14.,60.))-.5))*(1.-iv*(.12+.22*n3(Q*vec3(50.,9.,50.))));if(uSkin>.5){float big=n3(Q*3.5),mid=n3(Q*14.),fine=n3(Q*90.);C2=mix(vec3(.90,.70,.65),vec3(.96,.80,.75),big*.6+mid*.4);float vn=abs(n3(Q*6.+n3(Q*11.)*1.4)-.5);C2=mix(C2,vec3(.72,.58,.68),smoothstep(.022,.0,vn)*.28);float pore=smoothstep(.80,.95,n3(Q*150.));C2*=1.-.10*pore;C2*=.94+.1*fine;C2=mix(C2,C,smoothstep(.2,.6,C.r-C.g)*.8);float fold=sin(Q.z*70.+n3(Q*8.)*9.)*smoothstep(.55,.8,n3(Q*2.4+3.));vec3 b=vec3(dFdx(fold),dFdy(fold),0.);n=normalize(n+(fine-.5)*.10+fold*.05*vec3(0.,.3,1.));C2+=pow(max(0.,dot(n,normalize(uKey+v))),18.)*.10;}
+  C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(light(C2,n,v,uSkin<.5?mix(.3,1.,O.x*groundAO(W,n)*mix(1.,.8,smoothstep(.1,-.8,n.y))):mix(O.x,1.,fk*.7)*groundAO(W,n),mix(uSkin<.5?mix(.9,1.,shade(W+n*.17,.01,.11)):shade(W+n*.05,.004,.012),1.,fk*.35))+(uSkin<.5?.085*uKC*pow(max(0.,dot(-v,uKey)*.5+.5),3.):vec3(0.)),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }`,
@@ -642,6 +719,21 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         pw.copy(an).sub(ad);
       }
     }
+    if (up === 'fem' && D < 1 && wp[iu].y < 1.5) {
+      // flesh on flesh: thigh and calf never fold flatter than about 35 degrees, the foot slides forward along the floor instead
+      const low = ss(1.5, 1.1, wp[iu].y), // a paw that swings through under a high hip is left alone
+        e = mix(D, 0.54 + 0.09 * Math.log(1 + Math.exp((D - 0.54) / 0.09)), low),
+        y = an.y - wp[iu].y,
+        z = d.z + 0.1 * low * ss(1, 0.7, D),
+        r =
+          Math.max(Math.sqrt(Math.max(e * e - y * y, 0)), D * Math.hypot(d.x, d.z)) /
+          (Math.hypot(d.x, z) || 1);
+      an.set(wp[iu].x + d.x * r, an.y, wp[iu].z + z * r);
+      pw.copy(an).sub(ad);
+      d.copy(an).sub(wp[iu]);
+      D = d.length();
+      d.divideScalar(D);
+    }
     D = Math.max(D, Math.abs(la - lb) + 0.05);
     const L_ = la + lb,
       ds = 0.88 * L_,
@@ -652,13 +744,14 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     if (up === 'fem') pole.y += 1.5 * ss(0.75, 0.97, d.dot(pole) / pole.length()) * pole.length();
     const ca = clamp((la * la + De * De - lb * lb) / (2 * la * De), -1, 1),
       pp = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
-    if (up === 'hum') {
+    {
+      // elbows and knees stay off the floor
       const r = la_ * Math.sqrt(Math.max(0, 1 - ca * ca)),
         u = new V(0, 1, 0).addScaledVector(d, -d.y),
         ul = u.length();
       if (ul > 0.05 && r > 0.02) {
         u.divideScalar(ul);
-        const s0 = clamp((0.17 - (wp[iu].y + d.y * la_ * ca)) / (r * ul), -1, 0.75),
+        const s0 = clamp(((up === 'hum' ? 0.17 : 0.3) - (wp[iu].y + d.y * la_ * ca)) / (r * ul), -1, 0.75),
           s1 = pp.dot(u);
         if (s1 < s0) {
           const q = pp.clone().addScaledVector(u, -s1);
@@ -711,17 +804,17 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   const BK = new V(0, 0, -1),
     FW = new V(0, 0, 1);
   const HF = Math.atan2(0.29, -0.11),
-    HH = Math.atan2(0.49, -0.2);
+    HH = Math.atan2(0.49, -0.165);
   // A pose is plain numbers, so any two poses can be blended, and it is relative to her own proportions, so it still fits as she grows.
   // sh: shoulder height (1 = standing), solved by pitching the pelvis. Feet: x, y, z from the shoulder/hip joint, metapodial angle, toe pitch, yaw.
   const POSES = {
     stand: {
       hip: [0, 2.45, -1.47],
-      sh: 1.06,
-      sp: [0, 0, 0],
+      sh: 1.03,
+      sp: [0, 0.1, 0.1],
       sc: 0,
       f: [0.33, 0.13, -0.13, HF, 0, 0],
-      h: [0.36, 0.13, -0.1, HH, 0, 0],
+      h: [0.36, 0.13, -0.2, HH, 0, 0],
       fd: [0, 0],
       hd: [0, 0],
       kn: 0.1,
@@ -730,12 +823,12 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       np: 0.34,
     },
     sit: {
-      hip: [0, 0.62, -1.16],
+      hip: [0, 0.65, -1.16],
       sh: 1.05,
-      sp: [0.29, 0.29, 0.05],
+      sp: [0.25, 0.32, 0.2],
       sc: 0.3,
       f: [0.21, 0.13, 0.08, HF + 0.08, 0, 0],
-      h: [0.5, 0.13, 0.86, Math.PI - 0.06, 0, 0.18],
+      h: [0.5, 0.13, 1.07, Math.PI - 0.06, 0, 0.18],
       fd: [0, 0],
       hd: [0, 0],
       kn: 0.4,
@@ -744,13 +837,13 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       np: -0.14,
     },
     lie: {
-      hip: [0, 0.63, -1.5],
-      sh: 0.36,
-      sp: [0.1, 0.13, 0.02],
-      sc: 0.15,
-      f: [0.2, 0.12, 0.7, Math.PI - 0.12, 0, -0.75],
-      h: [0.56, 0.12, 0.43, Math.PI - 0.05, 0, 0.2],
-      fd: [0, -0.14],
+      hip: [0, 0.76, -1.5],
+      sh: 0.35,
+      sp: [0.05, 0.14, 0.14],
+      sc: 0.05,
+      f: [0.2, 0.12, 0.46, Math.PI - 0.12, 0, -0.6],
+      h: [0.56, 0.12, 0.91, Math.PI - 0.05, 0, 0.2],
+      fd: [0, -0.05],
       hd: [0, 0],
       kn: 0.32,
       tail: [0.5, 2.1, -0.35, 0.3],
@@ -773,17 +866,17 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     },
     crouch: {
       hip: [0, 0.92, -1.5],
-      sh: 0.31,
-      sp: [-0.02, -0.04, 0.02],
-      sc: 0.2,
-      f: [0.34, 0.12, 0.42, Math.PI - 0.12, 0, 0],
-      h: [0.52, 0.12, 0.38, Math.PI - 0.05, 0, 0.2],
+      sh: 0.34,
+      sp: [0.05, 0.14, 0.14],
+      sc: 0.1,
+      f: [0.3, 0.12, 0.4, Math.PI - 0.12, 0, 0],
+      h: [0.52, 0.12, 0.75, Math.PI - 0.05, 0, 0.2],
       fd: [0, 0.1],
       hd: [0, 0],
       kn: 0.32,
       tail: [0.1, 0.5, -0.3, 0.2],
       hp: 0.05,
-      np: 1.25,
+      np: 0.95,
     },
   };
   POSES.walk = { ...POSES.stand, hip: [0, 2.1, -1.47], sh: 0.985, tail: [0, 0.2, 0.55, 0.75], np: 0.2 };
@@ -1022,11 +1115,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         y0 = P.cu * 0.3 - yw * 1.5 + (cy0 + yw) * 0.2,
         y1 = P.cu * 0.36 + yw * 0.3 + (cy0 + yw) * 0.4,
         y2 = P.cu * 0.34 + yw * 0.2 + (cy0 + yw) * 0.4;
-      fk('sp1', rot(p0 * 0.6, y0 * 0.6, cr * 0.2));
-      fk('lb', rot(p0 * 0.4 + p1 * 0.3, y0 * 0.4 + y1 * 0.3, cr * 0.24));
-      fk('sp2', rot(p1 * 0.45 + p2 * 0.1, y1 * 0.45 + y2 * 0.1, cr * 0.22));
-      fk('dr', rot(p1 * 0.25 + p2 * 0.4, y1 * 0.25 + y2 * 0.4, cr * 0.18));
-      fk('chest', rot(p2 * 0.5, y2 * 0.5, cr * 0.16));
+      fk('sp1', rot(p0 * 0.5, y0 * 0.5, cr * 0.2));
+      fk('lb', rot(p0 * 0.5 + p1 * 0.15, y0 * 0.5 + y1 * 0.15, cr * 0.24));
+      fk('sp2', rot(p1 * 0.45, y1 * 0.45, cr * 0.22));
+      fk('dr', rot(p1 * 0.4 + p2 * 0.45, y1 * 0.4 + y2 * 0.45, cr * 0.18));
+      fk('chest', rot(p2 * 0.55, y2 * 0.55, cr * 0.16));
       fk('scapL', rot(P.sc));
       place(ID.humL);
       fk('scapR', rot(P.sc));
@@ -1168,7 +1261,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       cs_ = Math.sin(cy),
       mx_ = (wp[ID.humL].x + wp[ID.humR].x) / 2,
       mz_ = (wp[ID.humL].z + wp[ID.humR].z) / 2;
-    const Yp = (v) => v.applyAxisAngle(new V(0, 1, 0), cy);
+    const Yp = (v) => v.applyAxisAngle(new V(0, 1, 0), cy * 0.6); // elbows lie along the curve of her side
     for (const [n, k] of [
       ['nk1', 0.32],
       ['nk2', 0.68],
@@ -1202,11 +1295,14 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       /* the blade is slung in muscle, not jointed: it swings with the leg and stands up above the spine when the chest sinks */ const lo =
         ss(1.05, 0.35, P.sh) * (1 - ss(0.12, 0.6, feetC.s['f' + s].y));
       fk('scap' + s, rot(P.sc - clamp(F_[2] - sz, -1.1, 1.1) * mix(0.12, 0.36, w), 0, 0));
-      wp[ID['scap' + s]].addScaledVector(new V(0, 1, 0).applyQuaternion(cq), 0.1 * lo);
+      wp[ID['scap' + s]].addScaledVector(new V(0, 1, 0).applyQuaternion(cq), -0.05 * lo);
       wp[ID['scap' + s]].y += 0.07 * (s === 'L' ? 1 : -1) * C_(0.93);
       const rk = REACH[s] ? ss(0, 0.6, REACH[s].k) : 0;
       // toes that point down need room above the floor
-      for (const [F, f] of [[F_, 'f'], [feet['h' + s], 'h']])
+      for (const [F, f] of [
+        [F_, 'f'],
+        [feet['h' + s], 'h'],
+      ])
         F[1] = Math.max(F[1], feetC.s[f + s].g - RT.y + 0.1 + 0.19 * Math.sin(clamp(F[4], 0, 1.4)));
       limb(
         s,
@@ -1463,12 +1559,12 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
    }
    p.y-=uGY;if(uUn<.5&&p.y<L*2.){float h=max(0.,p.y-.012)/max(L,1e-3),k;vec2 f=normalize(a.xz+n.xz*.6+vec2(1e-4));k=max(0.,-1.6*h-a.y);a.y+=k;a.xz+=f*k*mix(.45,.2,tl_);h=k;k=max(0.,-a.y-b.y-2.*max(0.,p.y-.012)/max(L,1e-3));b.y+=k;b.xz+=f*k*mix(.3,.1,tl_);L*=1.-mix(.3,.5,tl_)*min(1.,h+k*.6);}p.y+=uGY; // a hair that would run into the floor bends early and comes to rest on it
    ${this.rig || lid ? '' : 'float bo=1.;if(rt.y-uGY<.3)for(int i=0;i<15;i++){vec3 d=uBl[i].xyz-rt;float q=uBl[i].w,l=dot(d,d);bo*=1.-.75*clamp(max(d.y,.05)*q*q/(l*sqrt(l))*1.1,0.,1.);}'}
-   vec2 O_=vec2(par.z*groundAO(rt,n)${this.rig || lid ? '' : '*bo'},mix(.90,1.,shade(rt+n*.16,.01,${ph ? '.19' : '.11'})));
+   float sk=shade(rt+n*.16,.01,${ph ? '.19' : '.11'});vec2 O_=vec2(par.z*groundAO(rt,n)${this.rig || lid ? '' : '*bo'}${this.rig && !ph ? '*mix(1.,.55+.45*sk,smoothstep(.75,-.35,n.y))*mix(1.,.8,smoothstep(.1,-.8,n.y))' : ''},mix(.90,1.,sk));
    ${this.rig && !ph ? 'vec3 bm=root+L*(d0*.375+d1*.125);rollK=step(.5,smoothstep(.75,1.,bm.z)*smoothstep(2.05,1.8,bm.y)*smoothstep(.1,.5,normalize(nrm).z));rollV=normalize(R*mix(vec3(0.,.78,-.62),vec3(1.,0.,0.),rollK));' : ''}
 //@STRAND
-  ${this.rig && !ph ? 't+=.09*sin(6.2832*t)*tl_;' : ''}p+=L*(a*(t-.5*t*t)+b*.5*t*t);vec3 tg=normalize(mix(a,b,t));${ph ? '' : '{float ph_=sin(root.x*7.3+root.z*5.1)*2.+root.y*6.1+fract(par.y*7919.)*.9,am=smoothstep(.08,.30,L)*mix(.085,.06,tl_),om=mix(5.,7.5,fract(par.y*331.))*mix(1.,.5,tl_);vec3 sd_=normalize(cross(tg,n)+vec3(1e-4));p+=sd_*L*am*t*sin(ph_+om*t);tg=normalize(tg+sd_*am*(sin(ph_+om*t)+om*t*cos(ph_+om*t)));}'}{float fl=uGY+.008+.02*fract(par.y*9000.);if(uUn<.5&&p.y<fl)p.y=fl;}
-   vec3 v=normalize(cameraPosition-p);float dist=length(cameraPosition-p);float wd=max(par.y*uFat,dist*${this.fine ? '.00105' : '.0007*min(1.,uFat*.55)'})*(1.-t*t*${this.fine ? '.4' : '.86'})*step(1e-5,L)${this.rig && !ph ? '*(1.+.6*fa)*(t<.01?mix(1.,.2,sd0):1.);p-=n*.04*sd0*step(t,.01)' : ''};
-   p+=normalize(cross(tg,v))*position.x*wd*.5;Q=vec3(position.x,t,fract(par.y*91357.+root.x*37.));N=n;T=tg;C=tint*mix(par.w,1.,smoothstep(.1,.95,t)*.75);W=p;${this.rig ? 'if(fa>.01){float q=min(1.1,fq+L*t/0.276);N=normalize(n+fd*fa*mix(.5,-.7,smoothstep(.5,1.1,q))-fs*fa*.3);C*=1.-fa*0.6*max(smoothstep(1.,.25,q),.6*smoothstep(.45,.05,abs(fw)));}' : ''}${
+  ${this.rig && !ph ? 't+=.09*sin(6.2832*t)*tl_;' : ''}p+=L*(a*(t-.5*t*t)+b*.5*t*t);vec3 tg=normalize(mix(a,b,t));${ph ? '' : '{float ph_=sin(root.x*7.3+root.z*5.1)*2.+root.y*6.1+fract(par.y*7919.)*.9,am=smoothstep(.08,.30,L)*mix(.085+.08*smoothstep(.8,1.1,root.z)*smoothstep(2.1,1.8,root.y),.1,tl_),om=mix(5.,7.5,fract(par.y*331.))*mix(1.,.5,tl_);vec3 sd_=normalize(cross(tg,n)+vec3(1e-4));p+=sd_*L*am*t*sin(ph_+om*t);tg=normalize(tg+sd_*am*(sin(ph_+om*t)+om*t*cos(ph_+om*t)));}'}{float fl=uGY+.008+.02*fract(par.y*9000.);if(uUn<.5&&p.y<fl)p.y=fl;}
+   vec3 v=normalize(cameraPosition-p);float dist=length(cameraPosition-p);float wd=max(par.y*uFat,dist*${this.fine ? '.00105' : '.0007*min(1.,uFat*.55)'})*(1.-t*t*${this.fine ? '.4' : this.rig && !ph ? 'mix(.86,.97,tl_)*mix(1.,1.6-.6*t*t,tl_)' : '.86'})*step(1e-5,L)${this.rig && !ph ? '*(1.+.6*fa)*(t<.01?mix(1.,.2,sd0):1.);p-=n*.04*sd0*step(t,.01)' : ''};
+   p+=normalize(cross(tg,v))*position.x*wd*.5;Q=vec3(position.x,t,fract(par.y*91357.+root.x*37.));N=n;T=tg;C=tint*mix(par.w,1.,smoothstep(.1,.95,t)*.75);W=p;${this.rig ? 'if(fa>.01){float q=min(1.1,fq+L*t/0.276);N=normalize(n+fd*fa*mix(.5,-.7,smoothstep(.5,1.1,q))-fs*fa*.3);C*=1.-fa*0.52*max(smoothstep(1.,.25,q),.6*smoothstep(.45,.05,abs(fw)));}' : ''}${
      this.rig && !ph
        ? `
    vec3 bp=root+L*(d0*(t-.5*t*t)+d1*.5*t*t);
@@ -1485,9 +1581,9 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
    // every ribbon is combed into five separate hairs that end at different lengths
    float u=(Q.x*.5+.5)*6.,id=min(5.,floor(u)),f=u-id-.5,hr=hh(id+Q.z*57.),h2=hh(id*3.1+Q.z*131.),tl=.66+.34*hr,aa=max(fwidth(u),1e-4);
    float wh=.47*sqrt(max(0.,1.-pow(min(O.z/tl,1.),2.6))),cv=smoothstep(wh+aa*.6,wh-aa*.6,abs(f+(h2-.5)*.22*O.z))*step(O.z,tl);
-   float far=smoothstep(.45,1.3,aa);${this.fine ? 'cv=(1.-O.z*O.z*O.z)*(.45+.4*hh(Q.z*31.))*(1.-.35*abs(Q.x));' : 'cv=mix(cv' + (ph ? '' : '*(1.-.75*smoothstep(.45,1.,O.z))') + ',(1.-O.z)*' + (ph ? '1.25*(1.-.35*abs(Q.x))' : '1.4*(1.-abs(Q.x)*mix(.15,1.,smoothstep(.1,.7,O.z)))') + ',far);'}if(cv<.2)discard;
-   vec3 sd=normalize(cross(t,v));float sf=${ph ? '1.-F.z' : '1.'};vec3 n=normalize(N+${ph ? 'mix(.38,.26,sf)*(uKey-t*dot(uKey,t))' : '.22*(uKey-t*dot(uKey,t))+.04*uKey'}+sd*(f*mix(.7,.35,sf)*(1.-far)+Q.x*mix(.15,.07,sf)*(1.-far*.7)));float occ=mix(mix(.82,.93,sf),1.,smoothstep(0.,.75,O.z))*mix(mix(.93+.1*hr,.965+.05*hr,sf),1.,far);
-   vec3 al=C;${ph ? 'vec3 pc=face(F.xy);pc=mix(vec3(dot(pc,vec3(.3,.6,.1))),pc,.86);al=mix(C,pc*(.97+.10*hr),F.z);occ=mix(occ,1.,F.z*.85);n=normalize(mix(n,normalize(N),F.z*.6));' : ''}vec3 c=light(al*occ${this.rig ? '' : '*mix(.35,1.,min(1.,O.x))'},n,v,mix(mix(.35,.55,sf),1.,O.x),O.y);vec3 h=normalize(uKey+v);float s=pow(max(0.,1.-pow(dot(t,h),2.)),40.);c+=vec3(1.,.97,.93)*uKC*s*${ph ? 'mix(.09,.02,F.z)*O.z' : '.06*mix(.45,1.,O.z)'}*O.y*(.5+hr);c+=vec3(1.,.93,.88)*uKC*pow(max(0.,dot(-v,uKey)*.5+.5),3.)*${ph ? 'mix(.14,.06,F.z)*O.z' : '.12*mix(.4,1.,O.z)'}*O.y;gl_FragColor=vec4(c,cv);
+   float far=smoothstep(.45,1.3,aa);${this.fine ? 'cv=(1.-O.z*O.z*O.z)*(.45+.4*hh(Q.z*31.))*(1.-.35*abs(Q.x));' : 'cv=mix(cv' + (ph ? '' : '*(1.-.7*smoothstep(.78,1.,O.z))') + ',(1.-O.z)*' + (ph ? '1.25*(1.-.35*abs(Q.x))' : '(1.4+.7*O.z)*(1.-abs(Q.x)*mix(.15,1.,smoothstep(.3,.9,O.z)))') + ',far);'}if(cv<.2)discard;
+   vec3 sd=normalize(cross(t,v));float sf=${ph ? '1.-F.z' : '1.'};vec3 n=normalize(N+${ph ? 'mix(.38,.26,sf)*(uKey-t*dot(uKey,t))' : '.13*(uKey-t*dot(uKey,t))+.09*uKey'}+sd*(f*mix(.7,.35,sf)*(1.-far)+Q.x*mix(.15,.07,sf)*(1.-far*.7)));float occ=mix(mix(.82,${this.rig && !ph ? '.97' : '.93'},sf),1.,smoothstep(0.,.75,O.z))*mix(mix(.93+.1*hr,.965+.05*hr,sf),1.,far);
+   vec3 al=C;${ph ? 'vec3 pc=face(F.xy);pc=mix(vec3(dot(pc,vec3(.3,.6,.1))),pc,.86);al=mix(C,pc*(.97+.10*hr),F.z);occ=mix(occ,1.,F.z*.85);n=normalize(mix(n,normalize(N),F.z*.6));' : ''}vec3 c=light(al*occ${this.rig ? '' : '*mix(.35,1.,min(1.,O.x))'},n,v,${this.rig && !ph ? 'mix(.08,1.,O.x)' : 'mix(mix(.35,.55,sf),1.,O.x)'},O.y);vec3 h=normalize(uKey+v);float s=pow(max(0.,1.-pow(dot(t,h),2.)),40.);c+=vec3(1.,.97,.93)*uKC*s*${ph ? 'mix(.09,.02,F.z)*O.z' : this.rig && !ph ? '.05*mix(.7,1.,O.z)' : '.06*mix(.45,1.,O.z)'}*O.y*(.5+hr);c+=vec3(1.,.93,.88)*uKC*pow(max(0.,dot(-v,uKey)*.5+.5),3.)*${ph ? 'mix(.14,.06,F.z)*O.z' : this.rig && !ph ? '.10*mix(.75,1.,O.z)' : '.12*mix(.4,1.,O.z)'}*O.y;gl_FragColor=vec4(c,cv);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }`,
@@ -1544,11 +1640,12 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         gh = h1;
       } else if (d < b2) b2 = d;
     }
-    return [[X, Y, Z], gh, bd, ss(0.22, 0, (Math.sqrt(b2) - Math.sqrt(bd)) / cs)];
+    const e = (Math.sqrt(b2) - Math.sqrt(bd)) / cs;
+    return [[X, Y, Z], gh, bd, ss(0.22, 0, e), e];
   };
   // where a hair sits in its lock: how far ahead the middle is, the sideways axis, the offset to it, lock ids, distance, 1 on a parting
   const inLock = (x, y, z, n, f, cs, k) => {
-    const [G, h, b, pt] = lockAt(x, y, z, cs, f, k),
+    const [G, h, b, pt, ed] = lockAt(x, y, z, cs, f, k),
       e = [G[0] - x, G[1] - y, G[2] - z],
       sv = [n[1] * f[2] - n[2] * f[1], n[2] * f[0] - n[0] * f[2], n[0] * f[1] - n[1] * f[0]];
     return {
@@ -1561,9 +1658,10 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       h3: (h * 17.9) % 1,
       b,
       pt,
+      ed,
     };
   };
-  const NOLOCK = { a: 0, sv: [0, 0, 0], s: 0, h: 0.5, h1: 0.5, h2: 0.5, h3: 0.5, b: 0, pt: 0 };
+  const NOLOCK = { a: 0, sv: [0, 0, 0], s: 0, h: 0.5, h1: 0.5, h2: 0.5, h3: 0.5, b: 0, pt: 0, ed: 1 };
   let furFit;
   const lowNoise = (x, y, z, f) => [
     Math.sin(x * f + 1.7 * Math.sin(y * f * 0.7 + 2)) + Math.sin(z * f * 1.3 + y * f * 0.5),
@@ -1601,7 +1699,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           ss(-1.35, -1.1, z) *
           ss(-0.3, -0.5, z) *
           ss(0.2, 0.3, Math.abs(P[a]));
-      if (z < -1.8) ar *= 1 + 0.7 * ss(-1.8, -2.5, z) + 1.3 * ss(-3.0, -3.7, z);
+      if (z < -1.8) ar *= 1 + 2.2 * ss(-1.75, -2.1, z);
       if (y > 1.2 && z > 0.45 && z < 1.7) ar *= 1.55;
       sum += ar;
       cdf[i] = sum;
@@ -1640,7 +1738,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       const x = g3(P, 3, 0),
         y = g3(P, 3, 1),
         z = g3(P, 3, 2),
-        n = norm([g3(nor, 3, 0), g3(nor, 3, 1), g3(nor, 3, 2)]),
+        n = norm([g3(cn, 3, 0), g3(cn, 3, 1), g3(cn, 3, 2)]),
         X = Math.abs(x),
         hy = y - HO[1],
         hz = z - HO[2];
@@ -1651,7 +1749,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       if (dn < 0.062) return;
       const w = regW(vi);
       if (hy > 1.6 && R() < ss(0.1, 0.45, w[0])) return;
-      const ts = clamp((-1.55 - S.XT - z) / 2.4),
+      const ts = clamp((S.TS - z) / 2.4),
         zo = S.zi(z);
       const face = ss(0.38, 0.86, hz),
         fc = faceAt(x, hy),
@@ -1698,25 +1796,41 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       lt = mix(lt, 0.3, thr);
       lt *= 1 - 0.12 * ss(1.75, 1.35, y) * ss(0.55, 0.95, z);
       lt *= 1 - 0.3 * ss(0.32, 0.42, X) * ss(2.35, 2.1, y) * ss(1.2, 1.5, y) * ss(0.35, 0.6, z);
-      lt = mix(lt, 0.34, ss(-1.0, -1.35, zo) * Math.max(0, -n[2]) * ss(0.9, 1.15, y) * ss(2.0, 1.75, y));
+      lt = mix(
+        lt,
+        0.26,
+        0.75 * ss(-1.0, -1.35, zo) * Math.max(0, -n[2]) * ss(1.05, 1.35, y) * ss(2.0, 1.75, y),
+      );
       const nb = w[1] * ss(2.0, 2.35, y) * ss(0.22, 0.62, z) * ss(0.45, -0.05, n[2]),
         sd_ =
           w[1] * ss(1.55, 1.95, y) * ss(2.6, 2.2, y) * ss(0.2, 0.7, z) * ss(0.2, 0.4, X) * ss(0.6, 0.2, n[2]);
       const cr = w[1] * ss(0.25, 0.6, z) * ss(1.45, 1.05, z) * ss(2.2, 2.45, y) * ss(0.05, 0.5, n[1]);
       lt = mix(lt, 0.27, nb);
       lt = mix(lt, 0.24, sd_ * (1 - nb));
+      // the ruff is short enough to stand by itself: no fringe hangs from it over breast and shoulder
+      lt *=
+        1 -
+        (0.3 + 0.2 * ss(2.0, 1.6, y) * ss(0.1, 0.5, n[2])) *
+          w[1] *
+          ss(0.7, 1.0, z) *
+          ss(1.1, 1.4, y) *
+          ss(3.0, 2.7, y) *
+          ss(0.6, 0.2, n[1]);
+      // what grows on the underside, between breast and leg, is short: seen from the side it would break the hem
+      lt *= 1 - 0.55 * ss(-0.35, -0.75, n[1]) * ss(0.5, 0.75, z) * ss(1.1, 1.25, y) * ss(1.75, 1.6, y);
       const lf =
           mix(0.105, 0.155, ss(0.35, 1.2, y)) *
           mix(0.62, 1, ss(0.12, 0.36, y)) *
           (1 + 0.5 * Math.max(0, -n[2]) * ss(0.35, 0.75, y) - 0.25 * ss(0, 0.6, n[2])),
         lb =
-          mix(0.105, 0.175, ss(0.45, 1.1, y)) *
+          (mix(0.1, 0.24, ss(0.78, 1.05, y)) + 0.1 * ss(1.0, 1.25, y)) *
           mix(0.62, 1, ss(0.12, 0.36, y)) *
-          (1 + 1.9 * Math.max(0, -n[2]) * ss(0.4, 0.75, y) - 0.25 * ss(0, 0.6, n[2])),
+          (1 + 0.6 * Math.max(0, -n[2]) * ss(0.78, 1.0, y) - 0.25 * ss(0, 0.6, n[2])),
         lq =
-          mix(0.42, 0.9, ss(0.05, 0.6, ts)) *
-          mix(1, 0.74, ss(0.7, 0.95, ts)) *
-          (1 + 0.16 * Math.sin(ts * 11 + 1.3 * n[0] + 1.7 * n[1]) * ss(0.1, 0.35, ts));
+          mix(0.42, 0.53, ss(0.03, 0.3, ts)) *
+          mix(0.65, 1, ss(0, 0.16, ts)) *
+          mix(1, 0.42, ss(0.68, 0.98, ts)) *
+          (1 + 0.08 * Math.sin(ts * 17 + 1.3 * n[0] + 1.7 * n[1]) * ss(0.1, 0.35, ts));
       lt *= mix(1.12, 0.95, Math.max(nb, sd_, col_, thr));
       lt *= 1 + 0.1 * ss(1.9, 2.05, y) * ss(2.5, 2.3, y) * ss(0.9, 1.15, z) * ss(0.0, 0.4, n[2]);
       lt *=
@@ -1735,9 +1849,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       let len = w[0] * lh + w[1] * lt + w[2] * lf + w[3] * lb + w[4] * lq;
       const fh = norm([x - NOSE[0], hy - NOSE[1] - 0.12 * ss(2.6, 2.3, hy), (hz - NOSE[2]) * 1.1]);
       if (hy < 2.5) fh[1] -= 0.5 * ss(0.9, 0.5, hz);
-      const down = Math.max(ss(2.1, 1.55, y), ss(0.35, 0.8, z)),
+      // the hair of the seat runs down and in, to the fold between the cushions
+      const seat_ = w[1] * ss(-0.1, -0.6, n[2]) * ss(-1.0, -1.3, zo) * ss(1.1, 1.4, y) * ss(2.1, 1.9, y),
+        down = Math.max(ss(2.1, 1.55, y), ss(-0.35, 0.6, z)),
         ft = [
-          x * mix(0.25, -1.1, vee),
+          x * mix(0.25, -1.1, vee) - Math.sign(x) * 0.5 * seat_,
           mix(-0.6, -1.15, Math.max(chest, down)),
           mix(mix(-1, -0.42, down), 0.12, chest),
         ],
@@ -1816,13 +1932,19 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           ss(0.35, 0.8, z) *
           ss(1.25, 1.6, y) *
           (1 - 0.75 * Math.max(ss(0.1, -0.4, n[2]), ss(0.3, 0.7, n[1]))),
-        CL = mix(0.17, 0.115, leg * ss(1.2, 0.8, y)),
+        // over her shoulders and the base of her neck wide wedges, narrow ones on the flank, short curls on the breast, almost none along the back
+        bc_ = ss(0.75, 1.0, z) * ss(0.1, 0.5, n[2]) * ss(2.3, 2.0, y),
+        wd_ = ss(0.1, 0.6, z) * (1 - ss(0.1, 0.5, n[2]) * ss(0.7, 1, z)),
+        CL = mix(mix(mix(0.115, 0.18, wd_), 0.15, bc_), 0.115, leg * ss(1.2, 0.8, y)),
         Lk = Math.max(
-          ss(0.17, 0.27, len) * (1 - w[4]) * ss(0.5, 1, w[1] + w[0] + w[3] * ss(0.6, 0.85, y)),
+          ss(0.17, 0.27, len) *
+            (1 - w[4]) *
+            ss(0.5, 1, w[1] + w[0] + w[3] * ss(0.6, 0.85, y)) *
+            (1 - 0.75 * ss(0.62, 0.92, n[1]) * w[1] * (1 - 0.6 * wd_)),
           mix(0.9, 0.55, w[2]) * leg * ss(0.05, 0.09, len),
         ),
         wl = mix(1, mix(0.45, 1.1, Math.max(vee, ss(0.1, 1.4, lowNoise(x, y, z, 2.3)[0]))), w[1]),
-        K4 = Lk > 0 ? inLock(x, y, z, n, f, CL, 2.1 + 0.8 * leg) : NOLOCK,
+        K4 = Lk > 0 ? inLock(x, y, z, n, f, CL, 2.1 + 0.8 * leg + w[1] * (1 - 1.6 * bc_)) : NOLOCK,
         sv = K4.sv,
         // a few long clumps run from shoulder to hip, and from her breast down between the front legs
         bc = w[1] * ss(0.85, 1.05, z) * ss(2.0, 1.8, y) * ss(0.1, 0.5, n[2]),
@@ -1839,11 +1961,23 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         bs = Math.sin(bp) * ba,
         bd_ = Math.cos(bp) * ba,
         be = bc > 0 ? [1, 0, 0] : [0, 0.78, -0.62];
+      // here and there the coat opens beside a lock: a wide soft gap
+      const gap =
+        Lk *
+        w[1] *
+        ss(0.74, 0.8, K4.h2) *
+        ss(0.55, 0.1, K4.ed) *
+        (0.35 + 0.65 * wd_) *
+        (K4.s > 0 ? 1 : 0) *
+        (1 - 0.7 * bc_) *
+        (1 - ss(0.35, 0.65, n[1])) *
+        ss(1.65, 1.9, y);
+      len *= 1 - 0.2 * gap;
       // hairs of one lock end together: those that start further back are longer and lie on top
       len = mix(
         len,
         clamp(len * (0.8 + 0.4 * K4.h3) + K4.a, len * 0.5, len * 1.55),
-        0.8 * Lk * (1 - 0.8 * leg),
+        0.55 * Lk * (1 - 0.8 * leg),
       );
       for (let q = 0; q < 3; q++) rl[q] += sv[q] * (K4.h - 0.5) * (1.1 - 0.4 * fluff) * Lk * wl;
       const paw_ = (w[2] + w[3]) * ss(0.5, 0.25, y),
@@ -1858,8 +1992,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         (q, i) =>
           q +
           nz[i] * mix(0.1, 0.16, w[1]) * L +
-          nf[i] * 0.05 * L +
-          rl[i] * 0.46 * lk * mix(1, wl, w[1]) * (1 - 0.5 * bc) +
+          nf[i] * (0.05 + 0.12 * bc_) * L +
+          rl[i] * (0.34 + 0.4 * bc_) * lk * mix(1, wl, w[1]) * (1 - 0.5 * bc) +
           (R() - 0.5) * 2 * j * (1 + 0.6 * w[1]),
       );
       const puff =
@@ -1917,34 +2051,34 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
               ),
             );
       if (w[4] > 0.4) {
-        // the plume: a thin core, hair laid along it that opens out late and falls in long wisps, each with its own lean and length
-        const o = 0.38 + 0.34 * R() ** 2;
+        // the plume: hair as thick at the end as in the middle, laid along her tail and opening evenly, in soft wisps
+        const o = 0.4 + 0.22 * ss(0.05, 0.3, ts) + 0.5 * R();
         for (let q = 0; q < 3; q++) {
-          d0[q] = mix(d0[q], f[q] * 0.92 + n[q] * o, w[4]);
+          d0[q] = mix(d0[q], f[q] * 0.8 + n[q] * o, w[4]);
           d1[q] = mix(d1[q], f[q] + n[q] * (o - 0.3), w[4]);
         }
-        const k = 1.05 * w[4] * ss(0.05, 0.4, ts),
-          [G, h] = lockAt(x * 1.3, y * 1.3, z * 0.5, 0.17),
-          e = [G[0] / 1.3 - x, G[1] / 1.3 - y, G[2] / 0.5 - z],
+        const k = w[4] * ss(0.05, 0.3, ts),
+          [G, h] = lockAt(x * 2.2, y * 2.2, z * 0.8, 0.17),
+          e = [G[0] / 2.2 - x, G[1] / 2.2 - y, G[2] / 0.8 - z],
           en = dot(e, n);
         for (let q = 0; q < 3; q++)
           d1[q] +=
-            k * ((q < 2 ? (e[q] - en * n[q]) / len : 0) + 0.4 * (((h * [1, 37.7, 91.3][q]) % 1) - 0.5));
-        len *= 1 + k * (((h * 17.9) % 1) - 0.55) * 0.7;
+            k * (((q < 2 ? e[q] - en * n[q] : 0) * 0.7) / len + 0.3 * (((h * [1, 37.7, 91.3][q]) % 1) - 0.5));
+        len *= 1 + k * (((h * 17.9) % 1) - 0.5) * 0.22;
       }
       const cap = w[4] * ss(0.15, 0.65, -n[2]) * ss(0.8, 0.95, ts);
       if (cap > 0) {
         const e = [(R() - 0.5) * 0.75 + n[0] * 0.35, (R() - 0.5) * 0.75 + n[1] * 0.35, -1];
         for (let q = 0; q < 3; q++) {
           d0[q] = mix(d0[q], e[q], cap);
-          d1[q] = mix(d1[q], e[q] * (q < 2 ? 0.45 : 1), cap);
+          d1[q] = mix(d1[q], e[q] * (q < 2 ? 0.7 : 1), cap);
         }
-        len = mix(len, 0.5, cap);
+        len = mix(len, 0.2, cap);
       }
       const stray =
-        !sole && R() < 0.018 * (1 - 0.6 * w[4]) * lk * (1 - 0.8 * nape) * (1 - 0.5 * top) * (1 - 0.8 * nb);
+        !sole && R() < 0.004 * (1 - 0.6 * w[4]) * lk * (1 - 0.8 * nape) * (1 - 0.5 * top) * (1 - 0.8 * nb);
       len *= 1 + 0.22 * bs * (bc > 0 ? ss(1.7, 1.4, y) : 0.4);
-      len *= mix(mix(0.52 + R() * 0.72, 0.3 + R() * 0.95, w[4]), 0.62 + R() * 0.5, Lk);
+      len *= mix(mix(0.58 + R() * 0.5, 0.6 + R() * 0.52, w[4]), 0.67 + R() * 0.36, Lk);
       if (stray) {
         len *= 1.25;
         for (let q = 0; q < 3; q++) d1[q] += n[q] * 0.16 + (R() - 0.5) * 0.34;
@@ -1956,17 +2090,24 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           (0.7 + 0.6 * R()) *
           (stray ? 0.38 : 1) *
           (1 - 0.45 * Math.max(chest, thr)) *
-          (1 - 0.5 * w[4]) *
+          (1 - 0.2 * w[4]) *
           (1 + 0.25 * Lk),
-        br = (0.875 + R() * 0.022) * (1 + 0.05 * paw_ * (gh + R() - 1.2));
+        br =
+          (0.875 + R() * 0.022) *
+          (1 + 0.05 * paw_ * (gh + R() - 1.2)) *
+          (1 - 0.025 * w[1] * (1 - ss(0.1, 0.5, neckW(vi))));
       const pk = 0,
         lo2 =
+          (1 - 0.15 * gap) *
           mix(1, mix(0.86, 0.96, w[1]), clamp(Math.sqrt(bd) / cs / 0.75) * lk * (1 - 0.9 * pel)) *
           (1 - 0.2 * Math.min(1, cleft)) *
           // under her body, and between the legs, less light gets in
+          (1 -
+            0.4 * seat_ * ss(0.12, 0.02, X) -
+            0.1 * w[1] * ss(1.75, 1.5, y) * ss(-0.7, -1.0, zo) * ss(0.1, -0.5, n0[0] * Math.sign(x))) *
           (1 - (w[2] + w[3]) * (0.08 + 0.08 * ss(0.3, -0.6, n0[0] * Math.sign(x)))) *
           (1 - (0.1 + 0.1 * w[3]) * leg * Lk * ss(0.3, 0.95, Math.sqrt(K4.b) / CL)) *
-          (1 - Lk * (0.02 + 0.06 * fluff) * wl * ss(0.35, 0.95, Math.sqrt(K4.b) / CL)) *
+          (1 - Lk * (0.1 - 0.02 * fluff) * mix(0.55, 1, wl) * ss(0.35, 0.95, Math.sqrt(K4.b) / CL)) *
           (1 + 0.05 * fluff * Lk * (((K4.h * 53.1) % 1) - 0.5));
 
       MAP.push(a, b, d, u, v);
@@ -1996,12 +2137,12 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           q = norm([x, 0.12, z - 0.45]);
         if (k > 0) norm(n.map((v, i) => mix(v, q[i], k))).forEach((v, i) => (n[i] = v));
         const ct = g3(occ, 2, 1) - 0.012 * cleft + 0.006 * paw_;
-        n[0] += toe;
+        n[0] += toe + Math.sign(x) * seat_ * (0.35 * ss(0.1, 0.25, X) - 0.9 * ss(0.14, 0.04, X));
         // short dense fur on the paws catches the light tuft by tuft
         for (let q = 0; q < 3; q++) n[q] += rl[q] * 0.45 * paw_ * (sole ? 0 : 1 - 0.8 * toeF);
         // every lock is a soft roll of its own
         const r1 =
-          (-0.9 * K4.s * Lk * (w[1] + 0.8 * leg) * mix(0.5, 1, wl) * (1 - 0.6 * Math.max(bc, jw))) / CL;
+          (-0.95 * K4.s * Lk * (w[1] + 0.8 * leg) * mix(0.5, 1, wl) * (1 - 0.6 * Math.max(bc, jw))) / CL;
         for (let q = 0; q < 3; q++) n[q] += sv[q] * r1;
         norm(n).forEach((v, q) => {
           n[q] = v * (1 + ct);
@@ -2017,7 +2158,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         len,
         wid,
         g3(occ, 2, 0),
-        1 - Lk * (0.04 + 0.16 * fluff + 0.07 * leg) * K4.pt * wl - 0.05 * paw_ + 0.11 * toeF * (1 - cleft),
+        1 -
+          Lk * (0.04 + 0.16 * fluff + 0.07 * leg) * K4.pt * wl -
+          0.2 * gap -
+          0.05 * paw_ +
+          0.11 * toeF * (1 - cleft),
         { si, sw, mu, i: vi },
         [br * lo2, br * lo2 * 0.992, br * lo2 * 0.982].map((v, k) => mix(v, fc[k] * (1.1 + 0.16 * R()), fw)),
       );
@@ -2091,19 +2236,19 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   const EAR = (() => {
     // the rim in one line: up the inner edge, round the soft tip, down the outer edge
     const RM = [
-        [0.27, 2.88, 0.44],
-        [0.25, 3.05, 0.482],
-        [0.296, 3.183, 0.506],
-        [0.406, 3.296, 0.492],
-        [0.511, 3.391, 0.464],
-        [0.594, 3.435, 0.418],
-        [0.649, 3.406, 0.363],
-        [0.673, 3.334, 0.311],
-        [0.675, 3.23, 0.262],
-        [0.654, 3.116, 0.22],
-        [0.625, 2.993, 0.19],
-        [0.595, 2.869, 0.165],
-        [0.539, 2.741, 0.143],
+        [0.27, 2.88, 0.43],
+        [0.252, 3.05, 0.466],
+        [0.3, 3.183, 0.476],
+        [0.408, 3.3, 0.442],
+        [0.52, 3.412, 0.4],
+        [0.625, 3.466, 0.342],
+        [0.68, 3.416, 0.3],
+        [0.69, 3.32, 0.258],
+        [0.688, 3.21, 0.222],
+        [0.666, 3.096, 0.192],
+        [0.632, 2.978, 0.17],
+        [0.595, 2.862, 0.152],
+        [0.539, 2.741, 0.137],
       ],
       rm = (u) => {
         const i = Math.min(11, u | 0),
@@ -2126,7 +2271,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         q = Math.sin(Math.PI * s),
         u = (1 - Math.cos(Math.PI * s)) / 2,
         wd = Math.hypot(...M.map((a, k) => a - L[k])),
-        D = wd * mix(0.55, 0.24, ss(0, 0.9, v)) * Math.pow(q, 0.85),
+        D = wd * mix(0.55, 0.19, ss(0, 0.9, v)) * Math.pow(q, 0.85),
         p = M.map((a, k) => mix(a, L[k], u) - bk[k] * D);
       if (!inn) return p;
       // the inner skin lies nearer the middle of the opening, all the way round
@@ -2171,7 +2316,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         for (let j = 0; j <= nu; j++) {
           const q = pt(j / nu, 0, 0),
             w = Math.sin((Math.PI * j) / nu);
-          add([q[0] - 0.01 * r * w, q[1] - 0.08 * r, q[2] - 0.05 * r * w], 1, j / nu, -0.1 * r);
+          add([q[0] - 0.01 * r * w, q[1] - 0.08 * r, q[2] - 0.03 * r * w], 1, j / nu, -0.1 * r);
           if (j) {
             tri(o + j - 1, o + j, b + j - 1);
             tri(o + j, b + j, b + j - 1);
@@ -2250,7 +2395,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     const n = BU.n,
       P = new Float32Array(n * 3),
       CP = new Float32Array(nv * 3);
-    for (let i = 0; i < nv * 3; i++) CP[i] = m.P[i] + nor[i] * occ[((i / 3) | 0) * 2 + 1];
+    for (let i = 0; i < nv * 3; i++) CP[i] = m.P[i] + cn[i] * occ[((i / 3) | 0) * 2 + 1];
     const cell = 0.14,
       GR = new Map(),
       kk = (a, b, c) => (a * 73856093) ^ (b * 19349663) ^ (c * 83492791);
@@ -2296,17 +2441,44 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       weld = new Float32Array(n),
       thin = new Float32Array(n), // where her head's own hair hands over to the body coat
       HD = ID.head;
+    // hair round the whorl
+    const whorl = (f, len, hx, hy, hz, wr_, wk, wd_, n21) => {
+      f = norm(f).map((q, i) =>
+        mix(
+          q,
+          [hx * (1 - 0.75 * wd_), (hy - 3.02) * 0.9 - (0.35 + 0.6 * wd_) * wr_, hz - 0.02][i] / (wr_ + 0.02) +
+            (R() - 0.5) * 2 * ss(0.12, 0, wr_) +
+            n21[i] * 0.16,
+          wk,
+        ),
+      );
+      len = mix(
+        len,
+        (0.12 + 0.24 * ss(0.05, 0.6, wr_) * (1 - 0.3 * wd_)) * (0.55 + R() * 0.8),
+        wk * ss(2.62, 2.85, hy) * (1 - 0.5 * ss(-0.02, 0.15, hz)),
+      );
+      return [f, len];
+    };
+    const ruffle = (d0, d1, rz, wk, sd, X, hz, nn, no, n19) => {
+      const w_ = n19,
+        o_ = ss(0.14, 0.3, X) * ss(-0.45, -0.2, hz);
+      for (let i = 0; i < 3; i++) {
+        d0[i] += rz * (1 - 0.6 * wk) * (w_[i] * 0.25 + nn[i] * 0.3 + [sd * 0.9, 0.25, 0][i] * o_);
+        d1[i] += rz * (w_[i] * 0.55 + no[i] * 0.4 + [sd * 1.2, 0.35, 0][i] * o_);
+      }
+      return 1 - rz * 0.16 * ss(-0.2, 1.4, w_[0] + no[1] * 0.6);
+    };
     const cheek = (X, hy, hz) => {
       const r =
-          Math.hypot(hz - 0.5, hy - 2.45) / 0.27 +
+          Math.hypot(hz - 0.37, hy - 2.44) / 0.3 +
           0.05 * Math.sin(hy * 19 + hz * 11) +
           0.03 * Math.sin(hy * 43),
         s = ss(0.16, 0.34, X) * ss(2.9, 2.74, hy);
       return [
-        Math.exp(-r * r * r * 0.8) * s,
-        Math.exp(-(((r - 1.36) / 0.26) ** 2)) *
+        Math.exp(-r * r * r * 0.8) * s * ss(-0.14, 0.02, hz),
+        Math.exp(-(((r - 1.36) / 0.17) ** 2)) *
           s *
-          ss(0.62, 0.3, hz - 0.5 * Math.max(0, 2.42 - hy)) *
+          ss(0.5, 0.2, hz - 0.5 * Math.max(0, 2.42 - hy)) *
           ss(2.18, 2.42, hy),
       ];
     };
@@ -2315,11 +2487,14 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           [cb, cr] = cheek(0.5, hy, hz);
         return (
           // widest under the ear; from there the face runs forward as a wedge, steeper the lower
-          (0.62 - 0.24 * Math.max(0, a) ** 2 - 0.7 * Math.min(0, a) ** 2) *
+          (0.62 +
+            0.035 * Math.exp(-(((hy - 2.46) / 0.24) ** 2)) -
+            0.24 * Math.max(0, a) ** 2 -
+            0.7 * Math.min(0, a) ** 2) *
             Math.sqrt(
               Math.max(0.1, 1 - (Math.max(0, 0.08 - hz) / mix(0.78, 0.6, ss(2.45, 2.8, hy))) ** 2.1),
             ) -
-          mix(0.345, 0.21, ss(2.36, 2.62, hy)) * Math.max(0, hz) ** 1.08 +
+          mix(0.32, 0.13, ss(2.36, 2.62, hy)) * Math.max(0, hz) ** 1.35 +
           0.045 * cb -
           0.045 * cr * ss(2.74, 2.6, hy)
         );
@@ -2343,15 +2518,21 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         hz = BU.P[i * 3 + 2],
         sb = ss(0.55, 0.25, hz),
         t = ss(2.22 + 0.28 * sb, 1.78 + 0.28 * sb, hy + 0.42 * Math.min(0, hz + 0.1)),
-        dk = 0.05 * ss(0, 0.3, t) + 0.13 * ss(0.1, 0.6, t) * sb;
+        th = ss(1.98 + 0.14 * sb, 1.52 + 0.14 * sb, hy + 0.42 * Math.min(0, hz + 0.1)),
+        // the lower rim is tucked under the coat of her body
+        dk =
+          0.05 * ss(0, 0.3, t) +
+          0.13 * ss(0.1, 0.6, t) * sb +
+          0.13 * ss(0.3, 0.95, t) +
+          mix(0.11, 0.2, sb) * ss(0.4, 0.95, th);
       weld[i] = t;
-      thin[i] = ss(1.98 + 0.14 * sb, 1.52 + 0.14 * sb, hy + 0.42 * Math.min(0, hz + 0.1));
+      thin[i] = th;
       if (t > 0) {
         const q = near(x, y, z, (q) => regW(q)[0] < 0.5);
         if (q >= 0) {
-          x = mix(x, CP[q * 3] - nor[q * 3] * dk, t);
-          y = mix(y, CP[q * 3 + 1] - nor[q * 3 + 1] * dk, t);
-          z = mix(z, CP[q * 3 + 2] - nor[q * 3 + 2] * dk, t);
+          x = mix(x, CP[q * 3] - cn[q * 3] * dk, t);
+          y = mix(y, CP[q * 3 + 1] - cn[q * 3 + 1] * dk, t);
+          z = mix(z, CP[q * 3 + 2] - cn[q * 3 + 2] * dk, t);
           const W = {};
           for (let k = 0; k < 4; k++) W[si[q * 4 + k]] = (W[si[q * 4 + k]] || 0) + sw[q * 4 + k] * t;
           W[HD] = (W[HD] || 0) + 1 - t;
@@ -2546,8 +2727,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           // the forehead leans back from the brow
           z -=
             ss(0.3, 0.55, hz) *
-            (0.06 * ss(2.64, 2.82, hy) * ss(0.04, 0.26, X) +
-              0.045 * ss(2.74, 2.94, hy) * ss(0.26, 0.04, X) -
+            (0.035 * ss(2.64, 2.82, hy) * ss(0.04, 0.26, X) +
+              0.02 * ss(2.74, 2.94, hy) * ss(0.26, 0.04, X) -
               0.05 * Math.exp(-(((hy - 2.63) / 0.1) ** 2)) * ss(0.135, 0.03, X));
           // profile: a dip between the eyes, then the bridge runs out to the nose
           const f = ss(0.5, 0.65, hz);
@@ -2559,7 +2740,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         {
           // a deep round chin under the lip
           const q = ss(2.235, 2.14, hy) * ss(1.95, 2.05, hy) * ss(0.45, 0.66, hz) * ss(0.38, 0.12, X);
-          y -= 0.07 * q;
+          y -= 0.035 * q;
           z += 0.045 * q;
         }
         if (hz > 0.55 && X < 0.28 && hy > 2.08 && hy < 2.5) {
@@ -2614,7 +2795,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         }
         {
           const [cb, cr] = cheek(X, hy, hz),
-            k = -0.012 * cb - 0.03 * cr,
+            k = -0.012 * cb - 0.05 * cr,
             N_ = BU.N;
           x += k * (N_[i * 3] * 0.7 + Math.sign(hx) * 0.3);
           y += k * N_[i * 3 + 1] * 0.6;
@@ -2636,7 +2817,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             mix(ss(0.35, -0.1, BU.N[i * 3 + 2]) * ss(0.5, 0.2, hz), ss(0.24, -0.2, hz), ss(0.26, 0.36, X)) *
             ss(0.66, 0.4, X);
           const e = bk * (1 - weld[i]) * ss(3.02, 2.42, hy);
-          z -= 0.27 * e;
+          z -= 0.23 * e;
           y += 0.015 * e;
           // the skin round the ears stays with the skull
           const eb =
@@ -2707,7 +2888,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             c = 0.12 - 0.3 * s,
             r = Math.sqrt(x * x + (z - c) * (z - c)) || 1e-6,
             f = (z - c) / r,
-            R_ = mix(0.53 + 0.2 * s, f > 0 ? 0.45 + 0.3 * s : 0.56 + 0.95 * s, f * f),
+            R_ = mix(0.56 + 0.18 * s, f > 0 ? 0.45 + 0.3 * s : 0.56 + 0.95 * s, f * f),
             k = r < R_ ? (Mw[q] * (R_ - r)) / r : 0;
           Q[q * 3] += x * k;
           Q[q * 3 + 2] += (z - c) * k;
@@ -2725,11 +2906,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           Q[q * 3] =
             HO[0] +
             Math.sign(P[i * 3]) * mix(X, Math.min(X, sideF(y, z)), ss(-0.15, 0, z) * ss(2.95, 2.85, y));
-        Q[q * 3 + 1] += c * (3.155 - 0.9 * X * X - (z > 0.3 ? 1.9 : 1.15) * (z - 0.3) ** 2 - y);
+        Q[q * 3 + 1] += c * (3.16 - 0.5 * X * X - (z > 0.3 ? 1.35 : 1.15) * (z - 0.3) ** 2 - y);
         Mw[q] = EAR.k(i)
           ? 0
           : ss(2.56, 2.4, y) *
-            ss(1.55, 1.85, y) *
+            ss(mix(1.95, 1.75, ss(-0.4, 0, z)), mix(2.4, 2.15, ss(-0.4, 0, z)), y) *
             ss(0.56, 0.4, z) *
             mix(ss(0.38, 0.22, z), 1, Math.max(ss(0.2, 0.32, X), ss(2.2, 2.05, y)));
         if (Mw[q] > 0) ML.push(q);
@@ -2777,7 +2958,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         const j = A[t + k],
           X = Math.abs(P[j * 3] - HO[0]),
           z = P[j * 3 + 2] - HO[2];
-        return !EAR.k(j) && P[j * 3 + 1] - HO[1] > Math.max(2.72, EAR.dome(X, z) - 0.25) && EAR.inside(X, z);
+        return !EAR.k(j) && P[j * 3 + 1] - HO[1] > Math.max(2.77, EAR.dome(X, z) - 0.25) && EAR.inside(X, z);
       });
     });
     const G = new THREE.BufferGeometry(),
@@ -2826,9 +3007,9 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       }
       if (hz < 0.3) continue;
       const e = EB[hx < 0 ? 0 : 1],
-        k = ss(0.255, 0.19, Math.hypot(hx - e.x, hy - e.y));
+        k = ss(0.3, 0.16, Math.hypot(hx - e.x, hy - e.y));
       if (k > 0) {
-        const q = norm([hx * 1.1, 0.12, 0.9]);
+        const q = norm([hx * 1.1, 0.4, 0.9]);
         for (let j = 0; j < 3; j++) NR[i * 3 + j] = mix(NR[i * 3 + j], q[j], k);
       }
     }
@@ -2957,6 +3138,17 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       G.setAttribute('jq', new THREE.BufferAttribute(new Float32Array(j0.concat(jq)), 4));
       G.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
     }
+    // the stump of her neck deep between the shoulder blades is never seen, but it crumples and comes out when she lowers her head
+    {
+      const p = G.attributes.position,
+        stump = (i) => (p.getY(i) < 2.42 && p.getZ(i) < 1.45) || (p.getY(i) < 2.8 && p.getZ(i) < 1),
+        I = G.index.array.slice();
+      let k = 0;
+      for (let i = 0; i < I.length; i += 3)
+        if (!(stump(I[i]) && stump(I[i + 1]) && stump(I[i + 2])))
+          for (let q = 0; q < 3; q++) I[k++] = I[i + q];
+      G.setIndex(new THREE.BufferAttribute(I.slice(0, k), 1));
+    }
     // inside: dusty pink, warm and dark in the depth, paler toward the rim where light comes through; fine veins branch over it
     const EARC = `
   float eN(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+vec2(1.),vec2(127.1,311.7))))*43758.5);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
@@ -2964,7 +3156,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   vec3 earC(float x,float v,vec3 c){float b=step(x,-2.5),s=x+(b>.5?4.:2.),q=sin(3.14159*s),wd=mix(1.,.0,smoothstep(.45,1.,v)*.55);vec2 p=vec2((s-.5)*wd*4.,v*4.6);p+=.35*vec2(eN(p*1.7),eN(p*1.7+9.))-.17;
    float vn=eV(p*vec2(1.7,1.1)+3.,.03)*.55*eN(p*1.3+4.)+eV(p*3.7+17.,.05)*.45*eN(p*2.+8.)+eV(p*7.+5.,.07)*.3,rl=exp(-pow((q-.42)/.09,2.))*smoothstep(.25,.6,v)*step(.5,s);
    if(b>.5)return c*mix(1.05,1.18,smoothstep(.0,.4,v))*(1.-vec3(.05,.13,.10)*min(1.,vn*.8+rl)*smoothstep(.2,.6,v)*smoothstep(.0,.3,q));
-   float dp=smoothstep(.40,-.02,v)*pow(q,.8);vec3 k=mix(vec3(.92,.575,.52),vec3(.56,.215,.20),dp);k*=(1.24-.44*smoothstep(.45,.95,s))*vec3(1.,.96,.97)*(.94+.14*eN(p*3.));k=mix(k,vec3(.90,.69,.65),smoothstep(.5,.0,q)*.7);k*=1.-vec3(.12,.27,.25)*min(1.,vn*1.3+rl*.8);
+   float dp=smoothstep(.5,.0,v)*pow(q,.8);vec3 k=mix(vec3(.92,.575,.52),vec3(.44,.16,.155),dp);k*=(1.24-.44*smoothstep(.45,.95,s))*vec3(1.,.96,.97)*(.94+.14*eN(p*3.));k=mix(k,vec3(.90,.69,.65),smoothstep(.5,.0,q)*.7);k*=1.-vec3(.12,.27,.25)*min(1.,vn*1.3+rl*.8);
    k*=mix(.5,1.,smoothstep(-.2,.12,v));
    return mix(k,vec3(.95,.88,.86),max(smoothstep(.12,.0,q),smoothstep(.34,.04,s)*smoothstep(.55,.1,v)*.75));}
   `;
@@ -3049,7 +3241,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         hy = g(BU.P, 3, 1),
         hz = g(BU.P, 3, 2),
         X = Math.abs(hx);
-      if (hy > 2.4 && hz > 0 && !EAR.k(a)) {
+      if (hy > 2.4 && hz > 0.13 && !EAR.k(a)) {
         // no hair on slivers of skin folded in where the old ears were
         const [e, f, h] = [a, b, d].map((q) => [P[q * 3], P[q * 3 + 1], P[q * 3 + 2]]),
           p = [0, 1, 2].map((k) => f[k] - e[k]),
@@ -3074,7 +3266,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
               [a, b, d].reduce((m, q, i) => m + EAR.K[q - EAR.n0][k] * [1 - u - v, u, v][i], 0),
             )
           : [0, 0];
-      if (ek > 1 || ev < -0.2 || (ek && ev > -0.1 && Math.abs(es - 0.5) > 0.485)) return;
+      if (ek > 1 || ev < -0.27 || (ek && ev > -0.1 && Math.abs(es - 0.5) > 0.485)) return;
       if (ek && (ev < 0.24 || es > 0.5) && Math.abs(es - 0.5) > 0.37)
         nn.splice(
           0,
@@ -3112,7 +3304,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       if (hz > 0.4) len *= mix(0.3, 1, ss(1.1, 2.3, ed));
       len = Math.min(len, 0.018 + dn * 0.16);
       {
-        const chin = ss(0.24, 0.12, X) * ss(0.62, 0.72, hz) * ss(2.05, 2.13, hy);
+        const chin = ss(0.24, 0.12, X) * ss(0.5, 0.62, hz) * ss(2.05, 2.13, hy);
         const j = hy + lowNoise(x, y, z, 11)[0] * 0.05 + (R() - 0.5) * 0.16,
           q = ss(2.23, 1.97, j) * ss(0.12, 0.3, hz) * (1 - 0.85 * chin);
         len = Math.max(len, (0.27 + 0.05 * Math.sin(x * 17 + z * 9)) * q);
@@ -3127,8 +3319,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           nr = ss(0.24, 0.15, X);
         len = mix(len, Math.min(len, d < 0 ? 0.085 : 0.03), nr * ss(2.1, 2.16, hy) * ss(2.36, 2.3, hy));
         len = mix(len, Math.min(len, 0.01), ss(0.03, 0.008, Math.abs(d)) * ss(0.11, 0.06, X));
-        if (((X < 0.012 && hy > 2.225 && hy < 2.3) || (Math.abs(d) < 0.01 && X < 0.1)) && R() < 0.75)
-          return;
+        if (((X < 0.012 && hy > 2.225 && hy < 2.3) || (Math.abs(d) < 0.01 && X < 0.1)) && R() < 0.75) return;
       }
       // the thick coat back there hides the dents of the skull in its shading too
       const rq = norm([hx, Math.max(0.4, hy - 2.42), hz - 0.3]),
@@ -3152,7 +3343,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
                 Math.max(ss(0.1, 0.42, ev + (R() - 0.5) * 0.12), ss(0.3, 0.38, Math.abs(es - 0.5))),
               );
       const sb_ = 0.2 * ss(0.3, 0.42, X) * ss(2.35, 2.55, hy),
-        bs = ss(0.3 - sb_, -0.05 - sb_, hz) * ss(3.05, 2.82, hy) * (1 - ear),
+        [cb, cr] = cheek(X, hy, hz),
+        bs = ss(0.3 - sb_, -0.05 - sb_, hz) * ss(3.05, 2.82, hy) * (1 - ear) * (1 - 0.8 * cb),
         cs_ = ss(0.27, 0.4, X) * ss(2.86, 2.7, hy) * ss(0.92, 0.62, hz) * (1 - ear),
         soft = Math.max(bs, cs_);
       len = mix(len, mix(0.17, 0.25, ss(2.98, 2.6, hy)) + 0.06 * ss(2.55, 2.3, hy), bs);
@@ -3161,14 +3353,13 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         0.1 + 0.05 * ss(2.4, 2.15, hy) + 0.08 * ss(0.62, 0.4, hz) * ss(2.75, 2.5, hy),
         cs_ * (1 - bs),
       );
-      const [cb, cr] = cheek(X, hy, hz);
       len = mix(len, 0.085, cb * 0.9 * (1 - fr * 0.6));
-      len = mix(len, 0.1, ss(0.35, 0.9, cr) * (1 - 0.5 * bs) * (1 - cq));
+      len = mix(len, 0.15, ss(0.35, 0.9, cr) * (1 - 0.5 * bs) * (1 - cq));
       len = mix(len, 0.36, rf);
       // hair of the crown flows over the foot of the ear
       const lt = ek ? 1 : EAR.lip(Math.abs(x) - HO[0], z - HO[2]),
         lf_ = ss(0.09, 0.02, Math.abs(lt)) * ss(0.17, 0.25, X) * ss(2.7, 2.8, hy) * ss(0.05, 0.2, hz);
-      len = mix(len, 0.09 + 0.09 * R(), lf_);
+      len = mix(len, 0.06 + 0.07 * R(), lf_);
       len = mix(len, 0.17, ss(2.7, 2.9, hy) * ss(0.42, 0.25, hz) * (1 - ear) * (1 - lf_));
       // the edge of the cheek puff: longer tips hang over the crease
       len = mix(len, 0.15, 0.8 * ss(0.2, 0.6, cb) * ss(0.98, 0.7, cb) * ss(0.4, 0.2, hz));
@@ -3178,6 +3369,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         ss(0.14, 0.28, X + 0.8 * Math.max(0, 0.74 - hz)) *
         ss(-0.4, -0.1, hz) *
         ss(0.1, 0.25, X + Math.max(0, hz)) *
+        (1 - 0.8 * cb) *
         (1 - ear);
       len = mix(
         len,
@@ -3199,6 +3391,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           q = norm([hx * 0.55, (hy - 2.92) * 0.9 - 0.35, (hz - 0.55) * 0.9 - 0.12]);
         f = f.map((v, i) => mix(v, q[i], k));
       }
+      // the crown is one whorl on the midline behind the ears: short there, longer the further the hair runs from it
+      const wr_ = Math.hypot(hx, (hy - 3.02) * 0.9, hz - 0.02),
+        wk = ss(2.5, 2.8, hy) * ss(0.42, 0.28, hz) * (1 - ear) * (1 - ss(0.14, 0.24, X) * ss(-0.1, 0.02, hz)),
+        wd_ = ss(0.2, 0.42, X);
+      if (wk > 0) [f, len] = whorl(f, len, hx, hy, hz, wr_, wk, wd_, lowNoise(x, y, z, 21));
       f = [mix(f[0], sd * 0.25, ear), mix(f[1], 1, ear), mix(f[2], -0.05, ear)];
       if (ek === 1) {
         const q = +(ev + (R() - 0.5) * 0.12 < 0.02);
@@ -3222,18 +3419,19 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       // and at its very end it lifts, to lie over the first hairs of the back
       const nb = ss(0.45, 0.85, g(thin, 1, 0)) * ss(0.15, -0.2, hz) * (1 - ear),
         rim = 0.4 * ss(2.5, 2.25, hy) * ss(0.4, 0.15, hz) * (1 - nb);
-      len = mix(len, 0.5, 0.7 * nb);
+      len = mix(len, 0.26, 0.8 * nb);
       // behind the head the fur fans out from between the ears in layered tufts
       {
-        const kf = Math.max(bs * ss(2.98, 2.78, hy), cs_ * ss(2.6, 2.35, hy) * 0.75) * (1 - cb),
+        const kf = Math.max(bs * ss(2.86, 2.6, hy), cs_ * ss(2.6, 2.35, hy) * 0.75) * (1 - cb),
           fn = bs * ss(2.12, 2.5, hy),
           lx = (m, c) => sd * Math.min(X * m, mix(X * m, c, bs)),
-          e = norm([lx(0.6 + 1.7 * fn, 0.75), -1, -0.68 * bs]);
+          e = norm([lx(0.45 + 0.9 * fn, 0.45), -1, -0.68 * bs]);
         f = f.map((q, i) => mix(q, e[i], kf));
         const k = dot(f, nn) * (1 - rim) * (1 - 0.7 * rf);
         f = norm(f.map((q, i) => mix(q - k * nn[i], [hx * 0.9, -1, 0.1 * ss(0, 0.4, hz)][i], 0.75 * rf)));
       }
-      const Lk = ss(0.12, 0.26, len) * Math.max(bs, cq, 0.8 * cs_) * (1 - cb),
+      const Lk =
+          ss(0.12, 0.26, len) * Math.max(bs, cq, 0.8 * cs_) * (1 - cb) * (1 - 0.5 * wk * ss(0.6, 0.3, wr_)),
         K4 = Lk > 0 ? inLock(x, y, z, nn, f, 0.125, 1.7) : NOLOCK;
       len = mix(
         len,
@@ -3251,8 +3449,9 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           (0.16 + R() * 0.18 + 0.17 * lk) * (1 - 0.35 * cs_ * (1 - bs)) * (1 - 0.6 * bs) +
           0.04 * nap -
           0.25 * rim +
-          0.7 * crn * ss(0.55, 0.35, hz) +
-          0.35 * nb,
+          0.25 * crn * ss(0.55, 0.35, hz) * (1 - 0.9 * wk) +
+          0.1 * nb -
+          0.1 * wk * ss(-0.22, -0.02, hz),
         d0 = norm(f.map((q, i) => q + nn[i] * lf + K4.sv[i] * (K4.h - 0.5) * (1.1 + 0.6 * bs) * Lk)),
         d1 = norm(
           f.map(
@@ -3263,6 +3462,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
                   0.1 * R() +
                   0.12 * lk * (1 - Lk) -
                   0.08 * nap -
+                  0.12 * wk * ss(-0.22, -0.02, hz) -
                   0.12 * rim +
                   (K4.h2 - 0.3) * (0.3 - 0.2 * bs) * Lk) +
               K4.sv[i] * (K4.h1 - 0.5 + (K4.h - 0.5) * 1.2) * Lk +
@@ -3275,7 +3475,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         (0.96 + R() * 0.1) *
         mix(1, 0.92, clamp(Math.sqrt(bd) / 0.115 / 0.75) * lk) *
         (1 - 0.09 * Lk * ss(0.35, 0.95, Math.sqrt(K4.b) / 0.125)) *
-        (1 - 0.36 * cr) *
+        (1 - 0.2 * cr - 0.22 * cr ** 6) *
         // the shade her chin throws on the throat
         (1 - 0.2 * ss(2.16, 2.08, hy) * ss(1.86, 2.04, hy) * ss(0.25, 0.5, hz) * ss(0.42, 0.18, X));
       // cheeks are plush: short dense hair in small tufts, each leaning its own way and catching its own light
@@ -3305,16 +3505,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         }
       }
       // behind and between the ears it is short and ruffled, and lies out over the backs of the ears
-      const rz = ss(2.66, 2.86, hy) * ss(0.42, 0.2, hz) * (1 - ear) * (1 - lf_);
-      if (rz > 0) {
-        const w_ = lowNoise(x, y, z, 19),
-          o_ = ss(0.14, 0.3, X) * ss(-0.45, -0.2, hz);
-        for (let i = 0; i < 3; i++) {
-          d0[i] += rz * (w_[i] * 0.25 + nn[i] * 0.3 + [sd * 0.9, 0.25, 0][i] * o_);
-          d1[i] += rz * (w_[i] * 0.55 + no[i] * 0.4 + [sd * 1.2, 0.35, 0][i] * o_);
-        }
-        br *= 1 - rz * 0.16 * ss(-0.2, 1.4, w_[0] + no[1] * 0.6);
-      }
+      const rz = 0.45 * ss(2.66, 2.86, hy) * ss(0.42, 0.2, hz) * (1 - ear) * (1 - lf_);
+      if (rz > 0) br *= ruffle(d0, d1, rz, wk, sd, X, hz, nn, no, lowNoise(x, y, z, 19));
       if (lf_ > 0)
         for (let i = 0; i < 3; i++) {
           d0[i] = mix(d0[i], [sd * 0.35, 0.8, 0.55][i] + (R() - 0.5) * 0.5 + no[i] * 0.3, 0.9 * lf_);
@@ -3408,7 +3600,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     {
       const A = [],
         B = [],
-        T = [];
+        T = [],
+        O_ = [];
       const C_ = [],
         D = [],
         LP_ = [];
@@ -3422,6 +3615,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         const [k, s, v] = EAR.K[i - EAR.n0];
         if (k > 1 && s < 0.2 && v > 0.02 && v < 0.42 && R() < ss(0.36, 0.02, v)) A.push(i);
         if (s < 0.08 && v > 0.01 && v < 0.36) D.push(i);
+        if (k > 1 && s > 0.9 && v > 0.02 && v < 0.14) O_.push(i);
         if (k > 1 && s < 0.45 && v < 0.1 && v > -0.05) B.push(i);
         if ((s < 0.03 || s > 0.97) && v > 0.12) (T.push(i), v > 0.9 && C_.push(i));
       }
@@ -3435,7 +3629,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
               m = R(),
               [d0, d1, len, w] = fn(sd, ev, es, Math.sin(ev * 47 + es * 29 + sd)),
               b = 0.9 + R() * 0.08;
-            const wt = L_ === A ? [b * 0.93, b * 0.83, b * 0.81] : [b, b * 0.965, b * 0.95];
+            const wt = L_ === A ? [b * 0.97, b * 0.9, b * 0.885] : [b, b * 0.965, b * 0.95];
             wi.set([i, j], Fw.n * 2);
             wm[Fw.n] = m;
             Fw.add(
@@ -3454,7 +3648,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         },
         u = () => R() - 0.5;
       // long fine hairs rise from the inner edge, sweep over the opening and sink again before the outer rim
-      hair(A, 360, (s, v, e, g) => {
+      hair(A, 300, (s, v, e, g) => {
         const q = R();
         return [
           [
@@ -3462,8 +3656,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             mix(1, 0.6, ss(0.1, 0.36, v)) + u() * 0.45,
             0.42 + u() * 0.3,
           ],
-          [s * (1.15 + u() * 0.2), -0.35 + g * 0.25 + u() * 0.8, -0.55 + u() * 0.3],
-          mix(0.64, 0.34, ss(0.12, 0.42, v)) * (0.3 + 0.7 * q),
+          [s * (1.1 + u() * 0.2), -0.12 + g * 0.25 + u() * 0.6, -0.5 + u() * 0.3],
+          mix(0.7, 0.3, ss(0.12, 0.42, v)) * (0.3 + 0.7 * q),
           0.0008,
         ];
       });
@@ -3471,6 +3665,13 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         [s * (0.4 + g * 0.2 + u() * 0.4), 1, 0.55 + u() * 0.3],
         [s * (1.1 + u() * 0.3), -0.1 + g * 0.3 + u() * 0.5, -0.3 + u() * 0.4],
         0.42 * (0.35 + R() * 0.8),
+        0.0005,
+      ]);
+      // two loose tufts stand out sideways at the outer foot
+      hair(O_, 30, (s, v, e, g) => [
+        [s * (0.7 + u() * 0.4), 0.5 + g * 0.2 + u() * 0.3, 0.45 + u() * 0.4],
+        [s * (0.7 + u() * 0.4), -0.9 + g * 0.3 + u() * 0.5, -0.1 + u() * 0.6],
+        0.2 * (0.3 + 0.7 * R()),
         0.0005,
       ]);
       // short fur folds over the foot of the inner edge, so the ear grows out of the crown
@@ -4346,7 +4547,10 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     U.uT.value = t;
     if (st.k < 1) st.k = Math.min(1, st.k + dt / (reduce ? 0.01 : st.d));
     // on the way to something else she does not stop at each position in between
-    if (st.q.length && (st.k === 1 || (st.k > (st.name === 'stand' ? 0.62 : 0.68) && FT.every((f) => !feetC.s[f].sw)))) {
+    if (
+      st.q.length &&
+      (st.k === 1 || (st.k > (st.name === 'stand' ? 0.62 : 0.68) && FT.every((f) => !feetC.s[f].sw)))
+    ) {
       const [n, d] = st.q.shift();
       setPose(n, d);
       st.k = reduce ? 0 : dt / st.d;
@@ -4385,7 +4589,13 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     if (!st.q.length || st.k < 1) {
     }
     {
-      const w0 = life.overlay(P, t, { dt, br: PH.br, hit: hitL, toyL: toy ? toL(touch.face(toy, life.hunting, life.bat?.s)) : null, calm: reduce });
+      const w0 = life.overlay(P, t, {
+        dt,
+        br: PH.br,
+        hit: hitL,
+        toyL: toy ? toL(touch.face(toy, life.hunting, life.bat?.s)) : null,
+        calm: reduce,
+      });
       carry(P, life, st, dt);
       ease(P, dt);
       grip(w0, dt);
@@ -4400,21 +4610,25 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     }
     tailYr += (-(RT.yaw - ry) / Math.max(dt, 0.001) - tailYr) * (1 - Math.exp(-dt * 4));
     // she looks where she is about to go before she gets up
-    const mark = !toy && st.name !== 'walk' && life.way && life.errandAt && (life.via || life.way === life.errandWay);
+    const mark =
+      !toy && st.name !== 'walk' && life.way && life.errandAt && (life.via || life.way === life.errandWay);
     if (mark) aimAt.set(life.errandAt[0], life.den.goal ? 3.6 : 0.8, life.errandAt[1]);
     const hp = wp[ID.head],
       lt = toy || (mark ? aimAt : eye),
       ca = wrap(Math.atan2(lt.x - hp.x, lt.z - hp.z) - RT.yaw - P.cu * 0.8),
       seen = ss(2.4, 1.6, Math.abs(ca));
     // left to herself she glances about: a look aside, held, and back
-    if (reduce || toy || mark || life.act || st.name === 'sleep' || petting > 0 || life.heed < 1.5) glance.y = glance.p = 0;
+    if (reduce || toy || mark || life.act || st.name === 'sleep' || petting > 0 || life.heed < 1.5)
+      glance.y = glance.p = 0;
     else if (t > glance.t) {
       const back = glance.y !== 0;
       glance.y = back ? 0 : (R() < 0.5 ? -1 : 1) * (0.28 + 0.5 * R());
       glance.p = back ? 0 : 0.35 * (R() - 0.4);
       glance.t = t + (back ? 2.5 + 7 * R() * (P.ey < 0.8 ? 1.8 : 1) : 0.5 + 1.5 * R());
     }
-    const ty = clamp(clamp(ca + (toy ? 0 : ptr.x * 0.3), -0.8, 0.8) * seen + glance.y, -0.85, 0.85) * (st.walk > 0.3 ? 0.45 : 0.8),
+    const ty =
+        clamp(clamp(ca + (toy ? 0 : ptr.x * 0.3), -0.8, 0.8) * seen + glance.y, -0.85, 0.85) *
+        (st.walk > 0.3 ? 0.45 : 0.8),
       tp =
         -clamp(
           Math.atan2(lt.y - hp.y - 0.3, Math.hypot(lt.x - hp.x, lt.z - hp.z)) + (toy ? 0 : ptr.y * 0.15),
@@ -4448,7 +4662,13 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     {
       const D = life.act?.n,
         hold = { L: REACH.L?.k > 0.05, R: REACH.R?.k > 0.05 || D === 'groom' };
-      P.np -= touch.head(dt, st, st.name === 'scratch' || st.src === 'scratch' ? 'post' : D === 'hop' ? 'throne' : '', hold, U.uGY.value);
+      P.np -= touch.head(
+        dt,
+        st,
+        st.name === 'scratch' || st.src === 'scratch' ? 'post' : D === 'hop' ? 'throne' : '',
+        hold,
+        U.uGY.value,
+      );
     }
     solve(P, t, { y: yaw, p: pitch, r: Math.sin(t * 0.5) * 0.02 - yaw * 0.08 });
     // most blinks are quick; when nothing is going on, one in four is slow and contented

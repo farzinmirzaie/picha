@@ -320,6 +320,15 @@ the client writes via the PIN-gated `save_push_subscription` /
   edited by hand; change shape through `sculpt.js` / `growth.js` instead.
   `parts.json` lists `[name, system]` by part id; the order must match the ids
   in the files.
+- **Bones, then muscles, then skin, then coat**: joints and leg bones are sized from
+  her X-rays (`BONES` in sculpt.js); one muscle table (`MUSCLES`, same file) gives the
+  skin its shape and its swelling. Outline wrong? Fix the lowest layer that is wrong,
+  never a missing muscle with fur. The coat lies on evened-out normals (`cn`), not on
+  the skin's own, so hollows between muscles do not show in it.
+  - The hind leg cannot fold flat (`limb()` in picha.js, only under a low hip). A
+    resting pose whose hind paws (`h`) stand closer than that makes them slide as
+    she gets up: put `h` where the leg can hold it.
+  - After any change of joints or skin the capsules in touch.js must be fitted again.
 - **Head size is an estimate** (`HEAD0` in growth.js, 8.3 cm, fitted to her
   photos); everything else follows the measured numbers.
 - **The yawn** has three owners: `YAWN` in `life.js` (timing, and `P.jw` = how far
