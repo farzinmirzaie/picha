@@ -1096,7 +1096,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             tx += m * c;
             tz -= m * s;
           }
-          return [RT.x + tx * cR + tz * sR, RT.z - tx * sR + tz * cR];
+          return feetC.fence([RT.x + tx * cR + tz * sR, RT.z - tx * sR + tz * cR]);
         };
         const rx_ = mx_ + a * c + b * s,
           rz_ = mz_ - a * s + b * c;
@@ -4455,7 +4455,9 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     BL.forEach((n, i) => {
       const p = wp[ID[n]],
         o = U.uBl.value[i];
-      o.set(p.x, Math.max(p.y, 0.08 + U.uGY.value), p.z, o.w);
+      // lying down her fur reaches wider than her joints: darker underneath, or she seems to float
+      const low = i > 3 ? ss(1.15, 0.6, p.y - U.uGY.value) : 0;
+      o.set(p.x, Math.max(p.y, 0.08 + U.uGY.value), p.z, BR[i] * (1 + 0.5 * low));
     });
     cat.updateMatrixWorld();
   }

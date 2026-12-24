@@ -14,7 +14,7 @@ const pulse = (t, a, b, c, d) => ss(a, b, t) * (1 - ss(c, d, t));
 export const UP = {
   d: 1.5,
   rate: 0.86,
-  f1: 0.17,
+  f1: 0.23,
   f2: 0.66,
   h1: 0.41,
   h2: 0.86,
@@ -37,8 +37,8 @@ export const UP = {
   t0: [[0, -0.3], [0.14, -0.2], [0.34, 0], [0.48, 0.1], [0.64, 0.3], [0.8, 0.6], [1.0, 0.8], [1.3, 0.8]],
   t1: [[0, 0.2], [0.2, 0.1], [0.42, -0.3], [0.6, -0.2], [0.78, 0.3], [0.95, 0.4], [1.3, 0.1]],
   // the paws through the air, relative to where they rest under her in the landing stance
-  Fy: [[0, 0], [0.12, 0.35], [0.25, 1.15], [0.36, 1.85], [0.48, 1.98], [0.6, 1.55], [0.72, 1.08], [0.86, 0.42], [1, 0]],
-  Fz: [[0, -0.15], [0.25, -0.1], [0.5, 0.2], [0.72, 0.3], [0.88, 0.15], [1, 0]],
+  Fy: [[0, 0], [0.12, 0.35], [0.25, 1.05], [0.36, 1.5], [0.48, 1.7], [0.6, 1.5], [0.72, 1.08], [0.86, 0.42], [1, 0]],
+  Fz: [[0, 0], [1, 0]],
   Hy: [[0, 0], [0.14, 0.3], [0.3, 0.62], [0.5, 0.78], [0.72, 0.62], [0.88, 0.25], [1, 0]],
   Hz: [[0, -1.1], [0.14, -1.35], [0.32, -1.15], [0.55, -0.55], [0.78, -0.05], [1, 0]],
 };
@@ -47,12 +47,12 @@ export const DOWN = {
   d: 1.75,
   rate: 0.92,
   f1: 0.5,
-  f2: 0.93,
-  h1: 0.61,
-  h2: 1.13,
+  f2: 0.96,
+  h1: 0.53,
+  h2: 1.16,
   go: [[0.05, 0], [0.3, 0.05], [0.48, 0.14], [0.6, 0.32], [0.7, 0.55], [0.8, 0.76], [0.92, 0.91], [1.05, 0.98], [1.2, 1]],
-  rise: [[0.56, 0], [0.64, 0.04], [0.72, 0.18], [0.8, 0.46], [0.88, 0.82], [0.94, 0.98], [0.98, 1]],
-  hy: [[0, 2.45], [0.2, 2.2], [0.38, 1.6], [0.48, 1.5], [0.58, 1.8], [0.68, 2.12], [0.8, 2.32], [0.9, 2.22], [1.02, 1.7], [1.14, 1.45], [1.3, 1.85], [1.5, 2.3], [1.75, 2.45]],
+  rise: [[0.6, 0], [0.68, 0.04], [0.76, 0.18], [0.84, 0.46], [0.92, 0.82], [0.98, 0.98], [1.02, 1]],
+  hy: [[0, 2.45], [0.2, 2.2], [0.38, 1.7], [0.48, 1.65], [0.58, 2.0], [0.68, 2.35], [0.8, 2.6], [0.9, 2.5], [1.02, 1.8], [1.14, 1.45], [1.3, 1.85], [1.5, 2.3], [1.75, 2.45]],
   hz: [[0, -1.47], [0.3, -1.42], [0.5, -1.5], [0.68, -1.3], [0.88, -1.35], [1.08, -1.32], [1.5, -1.47]],
   sh: [[0, 1.06], [0.18, 0.95], [0.36, 0.62], [0.48, 0.58], [0.56, 0.62], [0.66, 0.7], [0.78, 0.76], [0.88, 0.78], [0.98, 0.62], [1.1, 0.58], [1.26, 0.78], [1.5, 1.0], [1.75, 1.06]],
   s0: [[0, 0], [0.4, 0.14], [0.62, -0.06], [0.78, 0.02], [0.92, 0.24], [1.06, 0.32], [1.3, 0.1], [1.6, 0]],
@@ -74,6 +74,7 @@ export const DOWN = {
   Hz: [[0, -0.8], [0.12, -0.75], [0.28, -0.1], [0.5, 0.3], [0.8, 0.15], [1, 0]],
 };
 const BRIM = [[0, 0], [0.3, 2.4], [0.85, 2.4], [1, 0]];
+const RISE = [[0, 0], [0.15, 0.4], [0.42, 2.4], [0.85, 2.4], [1, 0]];
 /** where the paws come down, fore and aft of her middle: tighter than her standing square */
 const TOUCH = { f: 0.86, h: -1.16 };
 
@@ -84,7 +85,7 @@ const REAR = { run: 2.0, from: 2.9, near: 2.08, reach: 5.6, pull: 1.35, beat: 0.
 /** what she will do without getting off her throne */
 const STAY = ['sit', 'lie', 'loaf', 'sleep', 'knead', 'groom', 'yawn', 'stand'];
 /** where her middle goes for each position up there, so that all of her fits: least and most, forward of the cushion's middle */
-const ROOM = { stand: [0.3, 0.45], sit: [0.35, 0.6], lie: [0.05, 0.15], loaf: [0.1, 0.4], knead: [0.05, 0.15], sleep: [0.62, 0.78] };
+const ROOM = { stand: [0.3, 0.45], sit: [0, 0.15], lie: [0.42, 0.52], loaf: [0.35, 0.5], knead: [0.4, 0.5], sleep: [0.62, 0.78] };
 
 export class Den {
   constructor(life) {
@@ -240,7 +241,7 @@ export class Den {
     if (!t) return -9;
     const h = this.life.feet.ground(t.x, t.z, 9),
       out = this.C === DOWN ? 0.22 : 0;
-    return mix(-0.1, h + 0.06, ss(t.front + 0.3 + out, t.front + out, this.local(t, x, z)[1]));
+    return mix(-0.1, h + 0.06, ss(t.front + (out ? 1 : 0.5), t.front + out, this.local(t, x, z)[1]));
   }
   update(dt) {
     const L = this.life,
@@ -315,6 +316,9 @@ export class Den {
         to = n === 'stand' || n === 'leap' ? [0.7, 1.7, 0.75, -0.2] : n === 'sleep' ? P.tail.map((v, i) => mix(rest[i], v, nap)) : rest;
       P.tail = P.tail.map((v, i) => mix(v, to[i], k));
     }
+    // beside the post she carries her tail straight up, or it sweeps through it as she turns away
+    const p = this.places?.post;
+    if (p && n === 'walk') P.tup = Math.max(P.tup || 0, ss(5, 3.6, Math.hypot(L.root.x - p.x, L.root.z - p.z)));
     if (!a) return;
     if (a.n === 'hop') {
       const C = a.C,
@@ -437,14 +441,16 @@ export function hopAt(feet, m) {
     }
     const K = f[0] === 'f' ? 'F' : 'H',
       p = feet.at([q.l[0] * mix(0.8, 1, Math.abs(2 * u - 1)), 0, q.l[2] + keyed(C[K + 'z'], u)], r),
-      i = ss(0, 0.3, u),
-      w = ss(0.6, 1, u);
+      i = K === 'F' && C === UP ? 0 : ss(0, C === DOWN && K === 'H' ? 0.55 : 0.4, u),
+      // going up, the front paws rise in front of the cushion until her shoulders are well above them, then reach in
+      over = K === 'F' && C === UP,
+      w = ss(over ? 0.27 : 0.6, 1, u);
     o.x = mix(mix(q.x, p[0], i), q.w[0], w);
     o.z = mix(mix(q.z, p[1], i), q.w[1], w);
     // held up under her body, which is itself on the way up or down
     o.y = 0.62 * keyed(C[K + 'y'], u);
     o.g = mix(mix(q.y0, r.g, ss(0, 0.35, u)), q.g, ss(0.75, 1, u));
-    o.y = Math.max(o.y, Math.min(feet.clear(o.x, o.z) - o.g, keyed(BRIM, u)));
+    o.y = Math.max(o.y, Math.min(feet.clear(o.x, o.z) - o.g, keyed(over ? RISE : BRIM, u)));
     o.r = mix(q.r, r.yaw, i);
   }
 }

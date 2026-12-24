@@ -179,7 +179,7 @@ void main(){L=position;C=color;S=tag.x;int id=int(tag.y+.5);F=uFade[id];W=(model
  N=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
     fragmentShader: `${picha.shadowGLSL}
 uniform vec3 uKey,uKC,uAC,uGlow;uniform float uNight,uOn;uniform vec4 uBl[${picha.contacts.value.length}];varying vec3 W,N,C,L;varying float S,F;${NOISE}
-void main(){if(F<.99&&hh(floor(gl_FragCoord.xy))>F)discard;
+void main(){if(F<.99&&hh(floor(gl_FragCoord.xy))>F-.02)discard;
  vec3 n=normalize(N),v=normalize(cameraPosition-W);if(!gl_FrontFacing)n=-n;vec3 c=C;float ao=mix(.62,1.,smoothstep(-.1,1.1,W.y)),sheen=0.,k=0.;int s=int(S+.5);
  float px=length(fwidth(L))*1.2;
  if(s==1){float f=pow(1.-max(0.,dot(n,v)),2.2);sheen=.55*f;c*=.93+.14*nn(L.xy*17.+L.z*13.);}

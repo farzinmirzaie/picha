@@ -370,15 +370,14 @@ export class Feet {
     if (rears || from === 'scratch') {
       const c = { f: 0, h: 0 },
         mv = this.mv;
-      if (!rears) {
-        mv.k0 = 0;
-        mv.k1 = 0.8;
-      }
+      // she leans in once her paws are up there, and steps back as soon as they let go
+      mv.k0 = rears ? 0.35 : 0;
+      mv.k1 = rears ? 1 : 0.6;
       if (goal) mv.w = [r.yaw, Math.atan2(Math.sin(goal.yaw - r.yaw), Math.cos(goal.yaw - r.yaw))];
       for (const q of mv.list) {
         const j = c[q.f[0]]++;
-        q.t = d * (q.f[0] === 'h' ? 0.02 + 0.2 * j : rears ? 0.24 + 0.13 * j : 0.03 + 0.07 * j) + (rears || q.f[0] === 'f' ? 0 : 0.35 * d);
-        q.T = q.f[0] === 'h' ? 0.26 : rears ? 0.44 : 0.5;
+        q.t = d * (q.f[0] === 'h' ? 0.02 + 0.2 * j : rears ? 0.16 + 0.12 * j : 0.03 + 0.07 * j) + (rears || q.f[0] === 'f' ? 0 : 0.35 * d);
+        q.T = q.f[0] === 'h' ? 0.26 : 0.62;
         q.lift = q.f[0] === 'h' ? 0.08 : 0;
       }
     }
@@ -693,7 +692,7 @@ export class Feet {
         o.y = Math.max(0, s.y * (1 - a) + clamp(s.v[1], -3, 2) * b);
       } else {
         // up and down the post the paw keeps close to the rope, out of the way of her own shoulder
-        const go = s.y > 2 ? ss(0.4, 1, k) : s.up > 2 ? ss(0, 0.6, k) : e;
+        const go = s.y > 2 ? ss(0.4, 1, k) : s.up > 2 ? ss(0, 0.45, k) : e;
         o.x = mix(s.x, s.to[0], go);
         o.z = mix(s.z, s.to[1], go);
         o.y = mix(s.y, s.up, e) + u * s.lift;
