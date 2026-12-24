@@ -247,7 +247,7 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
         }
       }
       snack = 'falling';
-      fall = 0;
+      fall = 0.2;
       eaten = 0;
       return true;
     },
@@ -291,14 +291,16 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
       } else u.z = Math.max(0, u.z - dt * 8);
 
       if (snack === 'falling') {
+        const heard = fall > 0.55;
         fall += dt;
         const t = fall - 0.55;
+        // off she goes at the sound of it, still bouncing
+        if (t > 0 && !heard) fetchHer();
         const y = t < 0 ? 18 * t * t + 0 : Math.max(0, 2.4 * t - 9 * t * t);
         plate.y = y;
         if (t > 0.45) {
           plate.y = 0;
           snack = 'there';
-          fetchHer();
         }
       }
       const eating = snack === 'there' && picha.doing?.name === 'sniff' ? picha.doing.t : 0;
