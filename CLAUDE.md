@@ -380,6 +380,23 @@ the client writes via the PIN-gated `save_push_subscription` /
 - Remarks are `says` in `getMajestyCopy` (i18n/majesty.ts), keyed by `StageRemark`. The first-visit
   hint is remembered in localStorage `picha-audience`.
 - **Reduced motion**: she watches toys but does not chase; the dot does not roam.
+- **Her pace** (life.js: `STAGE[..].d`, `TIME`, `HOLD`, `RATE`; keep it a real cat's):
+  she sits in about 0.8 s, stands up in 0.8, lies down in 1.1, drops into a crouch in
+  0.4, a swat lasts 0.3, three licks a second. Calm things stay slow (curling up 2.7,
+  the yawn 3.75). `life.brisk` = somebody asked; left to herself she takes about a
+  quarter longer, and no two times are the same length.
+  - A press must show within 0.2 s: `life.hear()` (ears, head, a dip of the weight).
+    Call it from any new way of asking her something.
+  - `NEXT` is which position can follow which. On the way to something else she cuts
+    over at about two thirds of a stage, and speed carries across (`st.mom` for the
+    pose, `mv.cx/cz` for where she stands, `fly` for a paw in the air). In `step()`
+    a new pose must start one `dt` in, or she stops for one picture.
+  - `ready` (nearly there, paws down) starts the next thing; `settled` (quite there)
+    only for the hop and the post, which measure from where her paws are.
+  - She cannot be interrupted between take-off and landing (`den.hold`); the request
+    waits and is done as she lands.
+  - Gaze (`look`, `glance` in picha.js) jumps and then holds still. Do not ease it
+    continuously, that is what made her look drugged.
 - **Coat is pure white, no collar** (owner's call: yellow in her photos was
   medicine).
 - **Part names stay in anatomical English/Latin** in every locale; only the

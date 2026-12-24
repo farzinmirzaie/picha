@@ -289,33 +289,34 @@ export function addPoses(P, HF, HH) {
 // a cat gets up front end first, and folds down through a sit
 // which position can follow which; she always takes the shortest natural way round
 const NEXT = {
-  stand: ['sit', 'walk', 'stretch', 'crouch', 'scratch'],
+  stand: ['sit', 'walk', 'stretch', 'crouch', 'scratch', 'lie'],
   scratch: ['stand'],
   walk: ['stand', 'sit', 'crouch'],
   stretch: ['stand'],
-  sit: ['stand', 'lie', 'crouch'],
-  crouch: ['sit', 'stand', 'walk'],
-  land: ['crouch', 'sit'],
+  sit: ['stand', 'lie', 'crouch', 'loaf', 'knead'],
+  crouch: ['sit', 'stand', 'walk', 'lie', 'loaf'],
+  land: ['crouch', 'sit', 'stand'],
   leap: ['land'],
-  lie: ['sit', 'loaf', 'knead', 'sleep'],
-  loaf: ['lie'],
-  knead: ['lie'],
+  lie: ['sit', 'loaf', 'knead', 'sleep', 'crouch'],
+  loaf: ['lie', 'sit', 'crouch'],
+  knead: ['lie', 'sit', 'crouch'],
   sleep: ['lie'],
 };
+// seconds, where no STAGE below says otherwise
 const TIME = {
-  sit: 1.15,
-  stand: 1,
+  sit: 0.7,
+  stand: 0.6,
   walk: 0.4,
-  stretch: 1.3,
-  scratch: 1.3,
-  lie: 1.2,
-  crouch: 1.3,
-  loaf: 1.3,
-  knead: 1.3,
-  sleep: 2.8,
+  stretch: 1,
+  scratch: 0.8,
+  lie: 0.8,
+  crouch: 0.46,
+  loaf: 0.9,
+  knead: 0.8,
+  sleep: 2.4,
 };
 export function route(from, to) {
-  if (from === to) return [[to, 0.5]];
+  if (from === to) return [[to, 0.4]];
   const seen = { [from]: null },
     q = [from];
   while (q.length) {
@@ -327,16 +328,17 @@ export function route(from, to) {
         q.push(b);
       }
   }
-  if (!(to in seen)) return [[to, 1.25]];
+  if (!(to in seen)) return [[to, 0.8]];
   const p = [];
-  for (let n = to; n !== from; n = seen[n]) p.unshift([n, TIME[n] || 1.25]);
+  for (let n = to; n !== from; n = seen[n]) p.unshift([n, TIME[n] || 0.8]);
   return p;
 }
 // Sitting and rising happen in stages, not all at once. [start,end] of each part as a share of the whole; g adds the weight shifts in between.
 const bump = (k, a, b) => (k <= a || k >= b ? 0 : Math.sin(((k - a) / (b - a)) * Math.PI) ** 2);
 export const STAGE = {
   sit: {
-    d: 2.2,
+    d: 0.88,
+    fall: 1.25,
     t: {
       hipy: [0.1, 0.62],
       hip: [0.05, 0.6],
@@ -359,7 +361,8 @@ export const STAGE = {
     },
   },
   lie: {
-    d: 2.5,
+    d: 1.15,
+    fall: 1.25,
     t: {
       hipy: [0.45, 0.9],
       hip: [0.06, 0.7],
@@ -384,7 +387,8 @@ export const STAGE = {
     },
   },
   rise: {
-    d: 2.2,
+    d: 0.85,
+    fall: 0.85,
     t: {
       hipy: [0.08, 0.55],
       hip: [0.08, 0.74],
@@ -410,7 +414,7 @@ export const STAGE = {
   },
   // turns her head to her flank, curls round after it, chin down, eyes last
   sleep: {
-    d: 3.6,
+    d: 2.7,
     t: {
       hy: [0, 0.46],
       cu: [0.08, 0.74],
@@ -440,7 +444,7 @@ export const STAGE = {
     },
   },
   wake: {
-    d: 3.4,
+    d: 1.9,
     t: {
       ey: [0, 0.34],
       np: [0.1, 0.5],
@@ -470,7 +474,7 @@ export const STAGE = {
   },
   // paws walk out first, then the chest sinks between them while the rump stays up and pulls back
   stretch: {
-    d: 2.0,
+    d: 1.1,
     t: {
       hipy: [0.1, 0.62],
       hip: [0.3, 1],
@@ -490,7 +494,7 @@ export const STAGE = {
     },
   },
   loaf: {
-    d: 2.6,
+    d: 1.15,
     t: {
       f: [0.1, 0.66],
       fd: [0.3, 0.8],
@@ -513,7 +517,7 @@ export const STAGE = {
   },
   // up the post: a dip, then the chest swings up over the hind legs
   rear: {
-    d: 1.25,
+    d: 0.8,
     t: {
       hipy: [0.1, 0.8],
       hip: [0.05, 0.8],
@@ -535,7 +539,7 @@ export const STAGE = {
   },
   // and down again, front paws first
   drop: {
-    d: 1.3,
+    d: 0.85,
     t: {
       hipy: [0.3, 1],
       hip: [0.1, 0.9],
@@ -558,7 +562,8 @@ export const STAGE = {
     },
   },
   up: {
-    d: 1.6,
+    d: 0.55,
+    fall: 0.85,
     t: {
       hipy: [0.14, 0.8],
       hip: [0.08, 0.85],
@@ -580,7 +585,8 @@ export const STAGE = {
     },
   },
   down: {
-    d: 1.8,
+    d: 0.58,
+    fall: 1.25,
     t: {
       hipy: [0.22, 0.92],
       hip: [0.1, 0.9],
@@ -601,23 +607,23 @@ export const STAGE = {
     },
   },
   stand: {
-    d: 1.85,
+    d: 0.84,
     t: {
-      hipy: [0.12, 0.66],
+      hipy: [0.08, 0.72],
       hip: [0.05, 0.78],
-      sp: [0.1, 0.84],
-      sh: [0.02, 0.66],
+      sp: [0.04, 0.84],
+      sh: [0.02, 0.72],
       h: [0.2, 0.66],
       kn: [0.15, 0.6],
       f: [0.1, 0.6],
       sc: [0, 0.5],
-      np: [0.22, 1],
+      np: [0.1, 1],
       hp: [0.2, 0.95],
       drop: [0.3, 1],
       wrap: [0, 0.5],
     },
     g: (P, k) => {
-      P.np += 0.32 * bump(k, 0, 0.8);
+      P.np += 0.2 * bump(k, 0, 0.8);
       P.sh -= 0.07 * bump(k, 0, 0.66);
       P.hip[1] += 0.045 * bump(k, 0.48, 0.9);
     },
@@ -633,9 +639,9 @@ export const stageOf = (a, b) =>
         ? STAGE.up
         : b === 'crouch' && a === 'stand'
           ? STAGE.down
-          : b === 'lie' && a === 'sit'
+          : (b === 'lie' || b === 'loaf' || b === 'knead') && (a === 'sit' || a === 'stand')
             ? STAGE.lie
-            : b === 'sit' && a === 'lie'
+            : b === 'sit' && (a === 'lie' || a === 'loaf' || a === 'knead')
               ? STAGE.rise
               : b === 'stretch' && a === 'stand'
                 ? STAGE.stretch
@@ -651,7 +657,7 @@ export const staged = (a, b, k, S) => {
     T = S.t,
     e = (q) => {
       const w = T[q] || [0, 1];
-      return ss(w[0], w[1], k);
+      return ss(0, 1, clamp((k - w[0]) / (w[1] - w[0])) ** (S.fall && (q === 'hipy' || q === 'sh') ? S.fall : 1));
     };
   for (const q in a) {
     const c = e(q);
@@ -665,9 +671,13 @@ export const staged = (a, b, k, S) => {
   S.g(o, k);
   return o;
 };
-export const HOLD = { groom: 13.5, yawn: 4.5, wiggle: 2.3, pounce: 1.26, stretch: 4 };
-Object.assign(HOLD, { gaze: 1.15, hop: 2, turn: 9, claw: 5.8, pleased: 1.9 }); // on her furniture, see den.js
+export const HOLD = { groom: 10.4, yawn: 3.75, wiggle: 1, pounce: 1.26, stretch: 3 };
+Object.assign(HOLD, { gaze: 0.65, hop: 2, turn: 6, claw: 4.6, pleased: 1.5 }); // on her furniture, see den.js
 HOLD.sniff = 5.4; // nose down to something on the floor (errand), and eating it
+/** one round of washing: lick, lick, two wipes over the ear */
+const WASH = 4.9;
+/** how fast the clock of an act runs; toys.ts reads the time of the sniff, so that one is sped up here */
+const RATE = { sniff: 1.35 };
 const BASE = { groom: ['sit', 'lie', 'loaf'], yawn: ['sit', 'lie', 'loaf', 'stand'] };
 const pulse = (t, a, b, c, d) => ss(a, b, t) * (1 - ss(c, d, t));
 // The yawn, moment by moment (seconds): a breath in and heavy lids, the mouth opens slowly and then wide, a held peak, a quick close, a lick, two slow blinks
@@ -841,10 +851,23 @@ export class Life {
   busy() {
     return !!(this.act || this.queue.length);
   }
+  /** someone wants something of her: it shows at once, whatever she then does about it */
+  hear() {
+    if (!(this.heed < 0.6)) this.dip = 0;
+    this.heed = 0;
+  }
   // a plan is a list: pose names and act names, played in order
   plan(list, user) {
+    if (user && !this.toy) this.hear();
     if (this.den.hold(() => this.plan(list, user), list)) return;
     this.halt = null;
+    this.brisk = !!user;
+    // asked again for what she is doing: she carries on, the wash a little longer
+    if (user && list.length === 1 && this.act?.n === list[0] && list[0] !== 'stretch') {
+      if (list[0] === 'groom' && this.act.d < 16) this.act.d += WASH;
+      this.queue = [];
+      return;
+    }
     // at a run she has to brake first
     if (this.st.name === 'walk' && this.v > 5) return void (this.halt = () => this.plan(list, user));
     this.mood = 'walk';
@@ -928,7 +951,8 @@ export class Life {
       (...l) =>
       () =>
         this.plan(l);
-    this.dwell = 7 + this.R() * 9;
+    this.brisk = false;
+    this.dwell = 4.5 + this.R() * 7;
     const own = this.den.think(n);
     if (own) return typeof own === 'string' ? this.plan([own]) : own();
     const stroll = () => {
@@ -972,14 +996,19 @@ export class Life {
     this.den.update(dt);
     const st = this.st,
       r = this.root,
-      settled = st.k === 1 && !st.q.length;
+      settled = st.k === 1 && !st.q.length,
+      // near enough done to begin the next thing: she does not wait for the last hair to lie down
+      ready = settled || (st.k > 0.82 && !st.q.length && st.name !== 'walk' && this.feet.down());
+    this.heed = (this.heed ?? 9) + dt;
+    this.dip = (this.dip ?? 9) + dt;
     this.idle += dt;
     this.love += ((o.pet ? 1 : 0) - this.love) * (1 - Math.exp(-dt * (o.pet ? 1.6 : 0.55)));
     this.lash = Math.max(0, this.lash - dt * 0.5);
     this.wake = Math.max(0, this.wake - dt);
     if (this.act) {
       const a = this.act;
-      if (!(a.t === 0 && !settled && a.n !== 'pounce')) a.t += dt * (a.n === 'pounce' ? leapRate(a.t) : a.C ? a.C.rate : 1);
+      if (a.t > 0 || a.n === 'pounce' || (a.n === 'hop' || a.n === 'claw' ? settled : ready))
+        a.t += dt * (a.n === 'pounce' ? leapRate(a.t) : a.C ? a.C.rate : RATE[a.n] || 1);
       if (a.n === 'pounce') {
         if (a.t > 0.17 && !a.u) {
           a.u = 1;
@@ -990,15 +1019,15 @@ export class Life {
           this.setPose('land', 0.42, 1);
         }
       }
-      if (a.t >= a.d) {
+      if (a.t >= a.d || (a.n === 'pounce' && a.t > 0.95 && this.den.after)) {
         this.act = null;
         this.idle = Math.min(this.idle, 0);
         if (!this.den.end(a)) this.next();
       }
-    } else if (this.queue.length && settled && !this.way && st.name !== 'walk') {
+    } else if (this.queue.length && ready && !this.way && st.name !== 'walk') {
       a: {
         this.hold = (this.hold || 0) + dt;
-        if (this.hold < (st.name === 'knead' ? this.kh || (this.kh = 8 + this.R() * 6) : 0.5)) break a;
+        if (this.hold < (st.name === 'knead' ? this.kh || (this.kh = 8 + this.R() * 6) : this.brisk ? 0.04 : 0.45)) break a;
         this.kh = 0;
         this.hold = 0;
         this.next();
@@ -1018,8 +1047,8 @@ export class Life {
       if (!this.busy()) this.den.leave(() => {});
       return;
     }
-    if (this.toy && this.hunting) return this.hunt(dt, settled);
-    if (this.toy) return this.play(dt, settled);
+    if (this.toy && this.hunting) return this.hunt(dt, ready);
+    if (this.toy) return this.play(dt, ready);
     if (
       this.auto &&
       settled &&
@@ -1152,49 +1181,62 @@ export class Life {
       dz = t.z - r.z,
       d = Math.hypot(dx, dz),
       w = wrap(Math.atan2(dx, dz) - r.yaw);
+    this.brisk = true;
     this.toyT += dt;
     this.gone = Math.max(0, this.gone - dt);
     if (this.act || this.queue.length) return;
     if (st.name === 'walk' && st.k === 1) {
-      if (this.toyT > 1) {
+      if (this.toyT > 0.25) {
         this.way = null;
         this.pose('sit');
         this.toyT = 0;
       }
       return;
     }
-    if (settled && ['lie', 'loaf', 'knead', 'sleep', 'stretch'].includes(st.name) && this.toyT > 1) {
+    if (settled && ['lie', 'loaf', 'knead', 'sleep', 'stretch'].includes(st.name) && this.toyT > (st.name === 'sleep' ? 0.6 : 0.2)) {
       this.pose(st.name === 'sleep' ? 'lie' : 'crouch');
       this.toyT = 0;
       return;
     }
-    if (Math.abs(w) > 0.25 && d > 0.8) {
-      const m = st.name === 'sit' ? 1 : 1.7;
-      r.yr += (clamp(w * 2, -m, m) - r.yr) * (1 - Math.exp(-dt * 7));
-    }
-    if (settled && d > 2.1 && t.y < 1.1 && Math.abs(w) < 0.35 && this.gone <= 0 && this.toyT > 1.6) {
+    const high = t.y > 1.1;
+    // it hangs above her head: up she sits, to get at it
+    if (settled && high && st.name === 'crouch' && this.toyT > 0.3 && d < 2.6) {
+      this.pose('sit');
       this.toyT = 0;
-      this.gone = 4;
+      return;
+    }
+    if (Math.abs(w) > 0.25 && d > 0.8) {
+      r.yr += (clamp(w * 3, -2.4, 2.4) - r.yr) * (1 - Math.exp(-dt * 10));
+    }
+    if (settled && d > 2.1 && t.y < 2 && Math.abs(w) < 0.35 && this.gone <= 0 && this.toyT > 0.5) {
+      this.toyT = 0;
+      this.gone = 1.2 + 2 * this.R();
       this.plan(
         [
           ...(st.name === 'crouch' ? [] : ['crouch']),
-          'wiggle',
-          { act: 'pounce', far: clamp(d - 1.7, 0.5, 2.6) },
-          'crouch',
+          { act: 'wiggle', d: 0.55 + 0.7 * this.R() },
+          { act: 'pounce', far: clamp(d - (high ? 2.1 : 1.7), 0.5, 2.6) },
+          high ? 'sit' : 'crouch',
         ],
         1,
       );
       return;
     }
-    if (!this.bat && d < 2.35 && d > 0.9 && t.y < 3.6 && Math.abs(w) < 0.8 && this.toyT > 0.55) {
-      this.toyT = -0.15 * this.R();
-      this.bat = { t: 0, s: w > 0 ? 'L' : 'R' };
+    if (!this.bat && d < 2.35 && d > 0.9 && t.y < 3.6 && Math.abs(w) < 0.8 && this.toyT > 0.14) {
+      // two or three quick swats, one paw and then the other, and a moment to see what it does
+      const more = this.toyT < 0.6 && this.swats > 0;
+      this.swats = more ? this.swats - 1 : Math.floor(this.R() * 3);
+      this.toyT = this.swats ? 0 : -0.35 - 0.9 * this.R();
+      this.bat = { t: 0, s: more && Math.abs(w) < 0.5 ? (this.paw === 'L' ? 'R' : 'L') : w > 0 ? 'L' : 'R' };
+      this.paw = this.bat.s;
     }
   }
   // ---- the playground: things the room asks of her (used through picha.goTo / picha.setPrey)
   /** Walk to a spot, stop `near` short of it, then do `then`. */
   errand(x, z, near, then) {
+    this.hear();
     if (this.den.hold(() => this.errand(x, z, near, then))) return;
+    this.brisk = true;
     // called, or off to her things, she trots; for a treat she may well run
     this.walkTo(x, z, then, then.includes('sniff') && this.R() < 0.45 ? 'run' : 'trot');
     this.errandWay = this.way;
@@ -1226,8 +1268,9 @@ export class Life {
       // near enough to stalk, or nowhere left to go
       if (st.name === 'walk' && st.k === 1 && (w < 0.5 || d < 1.2) && this.v < 4 && (d < this.stop + 0.3 || (this.atEdge() && this.v < 1))) {
         this.way = null;
+        this.brisk = true;
         this.pose('crouch');
-        this.toyT = 0.4;
+        this.toyT = 0.3;
       }
       return;
     }
@@ -1235,7 +1278,7 @@ export class Life {
     const ready = settled || (st.name === 'crouch' && st.k > 0.4 && !this.feet.mv?.list.some((q) => !q.on) && !Object.values(this.feet.s).some((f) => f.sw));
     if (
       ready &&
-      this.toyT > 0.6 &&
+      this.toyT > 0.25 &&
       (d > 4.3 || (w > 1.3 && d > 1.6)) &&
       Math.hypot(this.toy.x, this.toy.z - 0.6) < 4.6
     ) {
@@ -1256,7 +1299,7 @@ export class Life {
     const r = this.root,
       [x, z] = this.errandAt || [r.x, r.z],
       w = clamp(wrap(Math.atan2(x - r.x, z - r.z) - r.yaw), -0.5, 0.5),
-      k = pulse(a.t, 0, 0.9, a.d - 1, a.d - 0.1),
+      k = pulse(a.t, 0, 0.6, a.d - 0.9, a.d - 0.1),
       eat = pulse(a.t, 1.5, 1.8, a.d - 1.6, a.d - 1.2),
       b = Math.sin(a.t * 13);
     P.la *= 1 - k;
@@ -1277,12 +1320,33 @@ export class Life {
     const L = this.love,
       z = this.zone;
     this.bend = soft((this.weight ??= {}), 'bend', st.name === 'walk' ? this.root.yr * st.walk : 0, 11, o.dt);
+    // spoken to: ears up, head up, a small shift of the weight, whatever she then decides
+    if (!o.calm) {
+      // (a spring, so that asking twice does not make her start twice)
+      const on = this.heed < 0.42 && st.name !== 'leap' ? 1 : 0,
+        q = on ? 34 : 9,
+        w = st.name === 'sleep' ? 0.4 : 1;
+      this.pv = ((this.pv || 0) + (on - (this.pk || 0)) * q * q * o.dt) / (1 + 2 * q * o.dt + q * q * o.dt * o.dt);
+      this.pk = (this.pk || 0) + this.pv * o.dt;
+      const k = this.pk;
+      P.np -= 0.15 * k * w;
+      P.hp -= 0.07 * k * w;
+      P.er -= 0.42 * k;
+      P.ey = Math.max(P.ey, 0.55 * k);
+      P.dil = 0.55 * k;
+      P.ta += 0.22 * pulse(this.dip, 0.12, 0.35, 0.6, 1.1);
+      if (['sit', 'stand', 'crouch'].includes(st.name)) {
+        const d = pulse(this.dip, 0, 0.12, 0.14, 0.36);
+        P.sh -= 0.014 * d;
+        P.hip = [P.hip[0], P.hip[1] - 0.045 * d, P.hip[2] + 0.03 * d];
+      }
+    }
     P.cu += 0.45 * Math.tanh(this.bend * 0.6);
     P.hy += 0.48 * Math.tanh(this.bend * 0.46);
     this.kw = clamp((this.kw || 0) + (st.name === 'knead' && st.k > 0.6 ? 1.6 : -2.2) * o.dt);
     if (this.kw > 0) {
       const k = ss(0, 1, this.kw);
-      const w0 = t * 4.3 + 0.45 * Math.sin(t * 0.83) + 0.25 * Math.sin(t * 2.1 + 1),
+      const w0 = t * 5.8 + 0.45 * Math.sin(t * 0.83) + 0.25 * Math.sin(t * 2.1 + 1),
         w = w0 - 0.32 * Math.cos(w0);
       for (const [n, f] of [
         ['fl', 0],
@@ -1321,10 +1385,10 @@ export class Life {
         up = ['sit', 'stand', 'crouch'].includes(st.name) ? 1 : 0;
       this.sN = (this.sN ?? 6) - o.dt;
       if (this.sN < 0) {
-        this.sN = 8 + this.R() * 11;
+        this.sN = 4 + this.R() * 7;
         this.sT = (this.sT > 0 ? -1 : 1) * (0.4 + 0.6 * this.R());
       }
-      const w = 2.6,
+      const w = 3.6,
         h = o.dt;
       this.sV =
         ((this.sV || 0) + ((this.sT || 0) - (this.sX || 0)) * w * w * h) / (1 + 2 * w * h + w * w * h * h);
@@ -1345,20 +1409,20 @@ export class Life {
     if (a)
       switch (a.n) {
         case 'yawn':
-          yawnFace(P, a.t, 1, a);
+          yawnFace(P, a.t * 1.2, 1, a);
           break;
         case 'stretch': {
-          const k = pulse(a.t, 0.2, 1.2, 2.8, 3.8);
+          const k = pulse(a.t, 0.05, 0.65, 2.1, 2.9);
           P.hip = [P.hip[0], P.hip[1] + 0.05 * k, P.hip[2] - 0.16 * k];
           P.sh -= 0.05 * k;
           P.sp = [P.sp[0] - 0.05 * k, P.sp[1] - 0.07 * k, P.sp[2] - 0.04 * k];
-          yawnFace(P, a.t * 1.1 - 0.1, 0.6, a);
+          yawnFace(P, a.t * 1.4 + 0.1, 0.6, a);
           P.la *= 1 - k;
           break;
         }
         case 'wiggle': {
-          const k = pulse(a.t, 0.1, 1.3, 1.85, 2.1),
-            s = Math.sin(a.t * 17 + 1.1 * Math.sin(a.t * 4.3));
+          const k = pulse(a.t / a.d, 0, 0.3, 0.84, 1),
+            s = Math.sin(a.t * 19 + 1.1 * Math.sin(a.t * 4.3));
           for (const [f, g] of [
             ['hL', 1],
             ['hR', -1],
@@ -1406,17 +1470,18 @@ export class Life {
           break;
         case 'groom': {
           // licks a paw in small nods, then draws it down over the ear and eye, twice
-          const e = pulse(a.t, 0, 1.0, a.d - 1.1, a.d),
-            c = Math.max(0, a.t - 0.8) % 5.8,
-            W = pulse(c, 2.75, 3.25, 5.3, 5.75),
+          const e = pulse(a.t, 0, 0.55, a.d - 0.7, a.d),
+            c = Math.max(0, a.t - 0.4) % WASH,
+            W = pulse(c, 2.3, 2.65, 4.4, 4.75),
             h = this.headPt,
-            w = a.t * 11.5 + 0.7 * Math.sin(a.t * 1.7),
+            // three or four strokes a second, in bursts
+            w = a.t * 21 + 0.9 * Math.sin(a.t * 1.7),
             b = Math.sin(w),
-            lk = pulse(c, 0.1, 0.5, 2.4, 2.75),
-            f = (Math.max(0, c - 2.95) / 1.3) % 1,
+            lk = pulse(c, 0, 0.25, 2.05, 2.3) * (0.55 + 0.45 * ss(-0.75, -0.35, Math.sin(a.t * 4.1))),
+            f = (Math.max(0, c - 2.5) / 0.95) % 1,
             g = (n) => keyed(WIPE[n], f),
             u = g('u');
-          P.hp += mix(0.5 + b * 0.055 * lk, 0.42 + 0.1 * u, W) * e;
+          P.hp += mix(0.5 + b * 0.042 * lk, 0.42 + 0.1 * u, W) * e;
           P.hy -= mix(0.2, 0.26, W) * e;
           P.hr += mix(0.1 + 0.02 * Math.sin(a.t * 1.3), 0.3 + 0.16 * u, W) * e;
           P.np += 0.12 * e;
@@ -1492,13 +1557,21 @@ export class Life {
     if (this.bat) {
       const b = this.bat;
       b.t += o.dt;
-      const k = pulse(b.t, 0, 0.17, 0.24, 0.5);
-      if (o.toyL) reach[b.s] = { p: o.toyL, k, m: -0.35, t: 0.5 };
-      if (b.t > 0.15 && !b.hit) {
+      const k = b.pull ? pulse(b.t, 0, 0.1, 0.22, 0.5) : pulse(b.t, 0, 0.08, 0.14, 0.32);
+      if (b.pull) {
+        // a paw that is touched is taken away
+        const f = 'f' + b.s.toLowerCase();
+        P[f] = P[f].map((v, i) => v + [0, 0.3, -0.16, -0.5, 0.5, 0][i] * k);
+      } else if (o.toyL) {
+        reach[b.s] = { p: o.toyL, k, m: -0.35, t: 0.5, w: 34 };
+        P.ro += (b.s === 'L' ? -0.05 : 0.05) * k;
+        P.er -= 0.2 * k;
+      }
+      if (b.t > 0.11 && !b.hit) {
         b.hit = 1;
         this.onBat && this.onBat(b.s);
       }
-      if (b.t > 0.5) this.bat = null;
+      if (b.t > (b.pull ? 0.5 : 0.32)) this.bat = null;
     }
     if (this.toy) P.dil = Math.max(P.dil || 0, 0.75);
     return reach;

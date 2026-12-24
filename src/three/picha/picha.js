@@ -647,6 +647,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       De = D > ds ? ds + (L_ - ds) * (1 - Math.exp(-(D - ds) / (L_ - ds))) : D,
       sq = De / D;
     const la_ = la / sq;
+    // a thigh pointing straight at its paw says nothing about where the knee goes: up, then, or it flips
+    if (up === 'fem') pole.y += 1.5 * ss(0.75, 0.97, d.dot(pole) / pole.length()) * pole.length();
     const ca = clamp((la * la + De * De - lb * lb) / (2 * la * De), -1, 1),
       pp = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
     if (up === 'hum') {
@@ -679,9 +681,9 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           o.normalize();
           const g = Math.acos(clamp(o.dot(pp), -1, 1)),
             x = new V().crossVectors(o, pp).dot(d) < 0 ? -1 : 1,
-            w0 = 15;
+            w0 = 17;
           let v = (m.v + x * g * w0 * w0 * h) / (1 + 2 * w0 * h + w0 * w0 * h * h);
-          v = clamp(v, -7, 7);
+          v = clamp(v, -8, 8);
           sv = v;
           pp.copy(o)
             .applyAxisAngle(d, v * h)
@@ -1080,6 +1082,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           b = F[2] - sz,
           u = ss(0, 1, feetC.tuck);
         const H = PH.h,
+          // waking up she uncurls faster than she curled up
+          hop = st.src === 'sleep' ? 0.18 : 0.3,
           sg = q === 'fL' ? 1 : -1,
           oq = q === 'fL' ? 'fR' : 'fL',
           ot = feetC.s[oq],
@@ -1113,10 +1117,10 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             [nx, nz] = goal(rx_, rz_),
             D = Math.hypot(nx - o.x, nz - o.z);
           if (!o.tk && !ot.tk && u > 0.12 && D > (sp < 0.12 ? 0.03 : 0.24))
-            o.tk = { t: 0, x: o.x, z: o.z, L: goal(rx_ + o.gx * 0.34, rz_ + o.gz * 0.34) };
+            o.tk = { t: 0, x: o.x, z: o.z, L: goal(rx_ + o.gx * hop, rz_ + o.gz * hop) };
           if (o.tk) {
             const k = o.tk;
-            k.t = Math.min(1, k.t + H / 0.34);
+            k.t = Math.min(1, k.t + H / hop);
             const e = ss(0, 1, k.t),
               w = Math.sin(Math.PI * k.t),
               d = Math.min(1, Math.hypot(k.L[0] - k.x, k.L[1] - k.z) / 0.35);
@@ -1325,9 +1329,13 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       }
     } else if (!still) {
       const sg = stageOf(f, n);
-      if (sg) d = sg.d * (!st.q.length ? 1 : n === 'stand' ? 0.86 : 0.8);
+      if (sg) d = sg.d * (st.q.length && n !== 'stand' ? 0.88 : 1);
+      // asked, she is prompt; left to herself she takes her time; and never twice the same
+      d *= (life.brisk ? 0.95 : 1.2) + 0.15 * R();
       d = feetC.move(f, n, d, st.q.length && st.q[0][0] === 'walk');
     }
+    // what is already moving carries on into the new movement for a moment
+    st.mom = still || !st.vel ? null : { v: st.vel, T: Math.min(d, 0.4) };
     st.d = d;
     st.src = f;
     st.from = clone(st.cur || POSES[f]);
@@ -4115,7 +4123,8 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     'tg',
     'ep',
   ];
-  let lastOut = null,
+  let before = null,
+    lastOut = null,
     lastAct = null,
     off = null,
     offT = 0;
@@ -4128,21 +4137,24 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     if (A !== lastAct && lastOut) {
       off = {};
       for (const k of KEYS) {
+        // where this frame would have been, or she stands still for one picture
         const a = lastOut[k],
+          z = before?.[k] ?? a,
           b = P[k];
-        off[k] = Array.isArray(b) ? b.map((v, i) => a[i] - v) : a - b;
+        off[k] = Array.isArray(b) ? b.map((v, i) => 2 * a[i] - z[i] - v) : 2 * a - z - b;
       }
       offT = 0;
     }
     lastAct = A;
     if (off) {
       offT += dt;
-      const u = 1 - ss(0, 0.75, offT);
+      const u = 1 - ss(0, 0.45, offT);
       if (u <= 0) off = null;
       else
         for (const k of KEYS)
           P[k] = Array.isArray(P[k]) ? P[k].map((v, i) => v + off[k][i] * u) : P[k] + off[k] * u;
     }
+    before = lastOut;
     lastOut = {};
     for (const k of KEYS) lastOut[k] = Array.isArray(P[k]) ? [...P[k]] : P[k];
   };
@@ -4157,7 +4169,9 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
         o.t = mix(o.t, q.t, e);
         o.y = mix(o.y || 0, q.y || 0, e);
       }
-      const wg = q && q.k > 0 ? 16 : 7,
+      if (q && q.k > 0) o.w = q.w || 16;
+      // a swat comes back as fast as it went out
+      const wg = q && q.k > 0 ? o.w : o.w > 20 ? 18 : 9,
         tg = q && q.k > 0 ? q.k : 0,
         h = dt / 2;
       o.v = o.v || 0;
@@ -4197,6 +4211,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       onPose(n);
     },
   });
+  const MOVES = ['hip', 'sh', 'sp', 'sc', 'kn', 'np', 'hp', 'cu', 'hy', 'hr', 'ro'];
   let petting = 0,
     hitL = [0, 0.8, 0.8],
     lastHit = null,
@@ -4278,7 +4293,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       boop = clock;
     } else if (z === 'paw') {
       const k = /L$/.test(h.n) ? 'L' : 'R';
-      life.bat = { t: 0, s: k, hit: 1, pull: 1 };
+      if (h.n[0] === 'f') life.bat = { t: 0, s: k, hit: 1, pull: 1 };
       life.lash = 0.5;
     } else if (z === 'tail') {
       life.lash = 1;
@@ -4302,35 +4317,40 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     tw = 0,
     yaw = 0,
     pitch = 0;
+  const look = { y: 0, p: 0, vy: 0, vp: 0, t: 0, w: 9 },
+    glance = { y: 0, p: 0, t: 4 },
+    aimAt = new V(),
+    // each ear listens for itself
+    ears = [-1, 1].map(() => ({ t: 2, y: 0, x: 0, py: 0, px: 0, vy: 0, vx: 0 }));
   // eye: where the viewer is, ptr: the pointer in -1..1 (she follows both with her gaze)
   function step(dt, eye, ptr) {
     clock += dt;
     const t = clock;
     U.uT.value = t;
     if (st.k < 1) st.k = Math.min(1, st.k + dt / (reduce ? 0.01 : st.d));
-    if (
-      st.q.length &&
-      (st.k === 1 ||
-        (st.name === 'stand' &&
-          st.k > 0.66 &&
-          st.q[0][0] === 'walk' &&
-          st.src !== 'walk' &&
-          FT.every((f) => !feetC.s[f].sw)) ||
-        // getting up from lying she does not stop to sit first
-        (st.name === 'sit' &&
-          st.src === 'lie' &&
-          st.k > 0.7 &&
-          st.q[0][0] === 'stand' &&
-          !(feetC.mv && feetC.mv.list.some((q) => !q.on)) &&
-          FT.every((f) => !feetC.s[f].sw)))
-    ) {
+    // on the way to something else she does not stop at each position in between
+    if (st.q.length && (st.k === 1 || (st.k > (st.name === 'stand' ? 0.62 : 0.68) && FT.every((f) => !feetC.s[f].sw)))) {
       const [n, d] = st.q.shift();
       setPose(n, d);
+      st.k = reduce ? 0 : dt / st.d;
     }
     const e = ss(0, 1, st.k),
       sg = st.from && stageOf(st.src, st.name);
     const P =
       st.from && st.k < 1 ? (sg ? staged(st.from, st.to, st.k, sg) : lerpP(st.from, st.to, e)) : clone(st.to);
+    if (st.mom && st.k < 1) {
+      const u = (st.k * st.d) / st.mom.T;
+      if (u < 1) {
+        const h = u * (1 - u) ** 2 * st.mom.T,
+          v = st.mom.v;
+        for (const q in v) P[q] = Array.isArray(v[q]) ? P[q].map((x, i) => x + v[q][i] * h) : P[q] + v[q] * h;
+      }
+    }
+    if (st.cur && dt > 0.004) {
+      const v = (st.vel = {});
+      for (const q of MOVES)
+        v[q] = Array.isArray(P[q]) ? P[q].map((x, i) => (x - st.cur[q][i]) / dt) : (P[q] - st.cur[q]) / dt;
+    }
     st.cur = clone(P);
     const wt = st.name === 'walk' ? 1 : 0;
     st.walk += (wt - st.walk) * (1 - Math.exp(-dt * (wt ? 9 : 5)));
@@ -4348,7 +4368,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     if (!st.q.length || st.k < 1) {
     }
     {
-      const w0 = life.overlay(P, t, { dt, br: PH.br, hit: hitL, toyL: toy ? toL(toy) : null });
+      const w0 = life.overlay(P, t, { dt, br: PH.br, hit: hitL, toyL: toy ? toL(toy) : null, calm: reduce });
       carry(P, life, st, dt);
       ease(P, dt);
       grip(w0, dt);
@@ -4362,28 +4382,57 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       U.uGY.value = hop ? low : U.uGY.value + (low - U.uGY.value) * (1 - Math.exp(-dt * 16));
     }
     tailYr += (-(RT.yaw - ry) / Math.max(dt, 0.001) - tailYr) * (1 - Math.exp(-dt * 4));
+    // she looks where she is about to go before she gets up
+    const mark = !toy && st.name !== 'walk' && life.way && life.errandAt && (life.via || life.way === life.errandWay);
+    if (mark) aimAt.set(life.errandAt[0], life.den.goal ? 3.6 : 0.8, life.errandAt[1]);
     const hp = wp[ID.head],
-      lt = toy || eye,
+      lt = toy || (mark ? aimAt : eye),
       ca = wrap(Math.atan2(lt.x - hp.x, lt.z - hp.z) - RT.yaw - P.cu * 0.8),
       seen = ss(2.4, 1.6, Math.abs(ca));
-    const ty = clamp(ca + (toy ? 0 : ptr.x * 0.3), -0.8, 0.8) * seen * (st.walk > 0.3 ? 0.45 : 0.8),
+    // left to herself she glances about: a look aside, held, and back
+    if (reduce || toy || mark || life.act || st.name === 'sleep' || petting > 0 || life.heed < 1.5) glance.y = glance.p = 0;
+    else if (t > glance.t) {
+      const back = glance.y !== 0;
+      glance.y = back ? 0 : (R() < 0.5 ? -1 : 1) * (0.28 + 0.5 * R());
+      glance.p = back ? 0 : 0.35 * (R() - 0.4);
+      glance.t = t + (back ? 2.5 + 7 * R() * (P.ey < 0.8 ? 1.8 : 1) : 0.5 + 1.5 * R());
+    }
+    const ty = clamp(clamp(ca + (toy ? 0 : ptr.x * 0.3), -0.8, 0.8) * seen + glance.y, -0.85, 0.85) * (st.walk > 0.3 ? 0.45 : 0.8),
       tp =
         -clamp(
           Math.atan2(lt.y - hp.y - 0.3, Math.hypot(lt.x - hp.x, lt.z - hp.z)) + (toy ? 0 : ptr.y * 0.15),
           toy ? -0.75 : -0.3,
           0.45,
         ) *
-        seen *
-        0.7;
-    const k = 1 - Math.exp(-dt * (toy ? 4.5 : 2.4));
-    yaw += (ty - yaw) * k;
-    pitch += (tp - pitch) * k;
+          seen *
+          0.7 +
+        glance.p;
+    // eyes first, then the head after them in one quick move, and then it is still until there is reason to move again
+    if (t > look.t && Math.hypot(ty - look.y, tp - look.p) > (toy ? 0.05 : 0.1)) {
+      if (Math.abs(ty - look.y) > 0.4 && R() < 0.35 && t > blink + blinkD) {
+        blink = t;
+        blinkD = 0.2;
+      }
+      // the further it has to go, the longer it takes
+      look.w = Math.sqrt(90 / Math.max(0.1, Math.hypot(ty - yaw, tp - pitch)));
+      look.y = ty;
+      look.p = tp;
+      look.t = t + (toy ? 0.06 : 0.3);
+    }
+    {
+      const w = reduce ? 4 : Math.min(look.w, toy || life.heed < 1.5 ? 17 : P.ey < 0.8 ? 7 : 11),
+        q = 1 + 2 * w * dt + w * w * dt * dt;
+      look.vy = (look.vy + (look.y - yaw) * w * w * dt) / q;
+      look.vp = (look.vp + (look.p - pitch) * w * w * dt) / q;
+      yaw += look.vy * dt;
+      pitch += look.vp * dt;
+    }
     PH.h = Math.min(dt, 0.033);
     solve(P, t, { y: yaw, p: pitch, r: Math.sin(t * 0.5) * 0.02 - yaw * 0.08 });
     // most blinks are quick; when nothing is going on, one in four is slow and contented
     if (t > blink + blinkD) {
       blink = t + 3.5 + R() * 6;
-      blinkD = R() < 0.25 && !life.act && !toy && st.walk < 0.1 ? 1.7 : 0.32;
+      blinkD = R() < 0.25 && !life.act && !toy && st.walk < 0.1 ? 1.7 : 0.22;
     }
     const bu_ = clamp((t - blink) / blinkD),
       bl =
@@ -4399,32 +4448,50 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       u.uDil.value +=
         (Math.max(P.dil || 0, 0.22) + U.uEve.value * 0.35 - u.uDil.value) * (1 - Math.exp(-dt * 6));
       u.uLook.value.set(
-        clamp((ca - yaw) * 0.3 - u.uSd.value * 0.02, -0.2, 0.2) * seen,
+        clamp((toy || mark ? ca - yaw : look.y / 0.8 - yaw) * 0.3 - u.uSd.value * 0.02, -0.2, 0.2) * seen,
         clamp(ptr.y * 0.06, -0.1, 0.1),
       );
       u.uPupil.value = 0.42 + 0.05 * Math.sin(t * 0.6);
     }
     if (t > twitch) {
       tw = t;
-      twitch = t + (R() < 0.22 ? 0.6 : 5 + R() * 9);
+      twitch = t + (R() < 0.3 ? 0.55 : 3 + R() * 7);
     }
     physics(P, dt);
     const EX = PH.ear[0][0],
       EY = PH.ear[0][1];
     const EY_ = 0.6;
+    if (!reduce)
+      for (const L of ears) {
+        if (t > L.t) {
+          // now towards something, now at rest
+          const on = R() < 0.6;
+          L.y = on ? -0.12 + 0.5 * R() : 0;
+          L.x = on ? 0.16 * (R() - 0.5) : 0;
+          L.t = t + 0.7 + 4.5 * R();
+        }
+        const q = clamp(P.ey) * (1 - clamp(Math.abs(P.er) * 2)) * (1 - P.sq[1]),
+          w = 16,
+          m = 1 + 2 * w * dt + w * w * dt * dt;
+        L.vy = (L.vy + (L.y * q - L.py) * w * w * dt) / m;
+        L.vx = (L.vx + (L.x * q - L.px) * w * w * dt) / m;
+        L.py += L.vy * dt;
+        L.px += L.vx * dt;
+      }
     for (const sd of [-1, 1]) {
       const er = P.er,
         f =
           t - tw < 0.45 && (Math.floor(tw * 10) % 2 ? 1 : -1) === sd
-            ? Math.sin(((t - tw) / 0.45) * Math.PI * 3) * (1 - (t - tw) / 0.45) * 0.16
+            ? Math.sin(((t - tw) / 0.45) * Math.PI * 3) * (1 - (t - tw) / 0.45) * 0.24
             : 0,
+        L = ears[sd > 0 ? 1 : 0],
         lz =
           0.62 *
           ss(0.62, 0.97, Math.sin(t * 0.31 + (sd > 0 ? 0 : 2.4))) *
           clamp(P.ey) *
           (1 - clamp(Math.abs(P.er) * 2)),
-        ex = -slow * 0.12 - er * 0.3 + P.sq[1] * 0.4 + EX,
-        ey = f + lz + slow * 0.15 + er * 0.42 + P.sq[1] * EY_;
+        ex = -slow * 0.12 - er * 0.3 + P.sq[1] * 0.4 + EX + L.px,
+        ey = f + lz + L.py + slow * 0.15 + er * 0.42 + P.sq[1] * EY_;
       sd > 0
         ? ((U.uEar.value.x = ex), (U.uEar.value.y = ey + EY))
         : ((U.uEar.value.z = ex + P.ep * 0.55), (U.uEar.value.w = -ey - P.ep * 0.5 + EY));

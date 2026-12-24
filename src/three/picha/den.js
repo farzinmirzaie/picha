@@ -12,8 +12,8 @@ const pulse = (t, a, b, c, d) => ss(a, b, t) * (1 - ss(c, d, t));
 // her body has done, `go` the share of the way; f1/f2 when each front paw leaves and lands, h1/h2 the hind ones.
 // Up: coil, push off both hind legs, front paws land on the cushion, hind paws are drawn up under her and follow.
 export const UP = {
-  d: 1.5,
-  rate: 0.86,
+  d: 1.3,
+  rate: 1,
   f1: 0.23,
   f2: 0.66,
   h1: 0.41,
@@ -44,8 +44,8 @@ export const UP = {
 };
 // Down: she leans over the edge, lets the shoulders go first, reaches for the floor with the front paws, and the rest follows.
 export const DOWN = {
-  d: 1.75,
-  rate: 0.92,
+  d: 1.55,
+  rate: 1.05,
   f1: 0.5,
   f2: 0.96,
   h1: 0.53,
@@ -80,7 +80,7 @@ const TOUCH = { f: 0.86, h: -1.16 };
 
 // ---- the scratching post
 /** run, from: how far off she stops, from the throne's cushion and from the post */
-const REAR = { run: 2.0, from: 2.9, near: 2.08, reach: 5.6, pull: 1.35, beat: 0.64, gap: 0.12, splay: 0.36 };
+const REAR = { run: 2.0, from: 2.9, near: 2.08, reach: 5.6, pull: 1.35, beat: 0.52, gap: 0.12, splay: 0.36 };
 
 /** what she will do without getting off her throne */
 const STAY = ['sit', 'lie', 'loaf', 'sleep', 'knead', 'groom', 'yawn', 'stand'];
@@ -127,7 +127,7 @@ export class Den {
       near,
       throne
         ? ['crouch', { act: 'gaze' }, { act: 'hop', dir: 1 }, { act: 'turn', to: p.yaw, on: 'throned' }, 'sit']
-        : ['stand', { act: 'gaze', d: 0.8 }, 'scratch', { act: 'claw' }, 'stand', { act: 'pleased' }, { act: 'turn', to: p.yaw - 0.35 }, 'sit'],
+        : ['stand', { act: 'gaze', d: 0.4 }, 'scratch', { act: 'claw' }, 'stand', { act: 'pleased' }, { act: 'turn', to: p.yaw - 0.35 }, 'sit'],
     );
     const [x, z] = this.local(p, L.root.x, L.root.z);
     if (Math.abs(Math.atan2(x, z)) > 0.14 && Math.hypot(x, z) > near) {
@@ -148,7 +148,8 @@ export class Den {
       a = L.act,
       turning = (o) => o && o.n === 'turn';
     if (
-      (a && ((a.n === 'hop' && a.t > 0) || (a.n === 'pounce' && a.t > 0.15))) ||
+      (a && a.n === 'hop' && a.t > 0) ||
+      (a && a.n === 'pounce' && a.t > 0.1 && a.t < 0.92) ||
       (this.perch && (turning(a) || L.queue.some((q) => q && q.act === 'turn')))
     ) {
       this.after = ask;
@@ -279,17 +280,18 @@ export class Den {
       let w = wrap(a.to - r.yaw);
       if (Math.abs(w) > 1.6) w = Math.abs(w) * a.s;
       a.w = w;
-      r.yr += (clamp(w * 1.7, -1, 1) * (this.perch ? 1.15 : 1.9) * ss(0, 0.5, a.t) - r.yr) * (1 - Math.exp(-dt * 7));
+      r.yr += (clamp(w * 1.7, -1, 1) * 2.5 * ss(0, 0.25, a.t) - r.yr) * (1 - Math.exp(-dt * 10));
       if (this.perch) {
         // round on the spot, all four paws on the cushion
         const t = this.places.throne,
           h = r.yaw - t.yaw,
           [x, z] = this.at(t, 0.3 * Math.sin(h), 0.27 + 0.13 * Math.cos(h)),
-          k = 1 - Math.exp(-dt * 2.2);
+          k = 1 - Math.exp(-dt * 4.5);
         r.x += (x - r.x) * k;
         r.z += (z - r.z) * k;
       }
-      if (Math.abs(w) < 0.07 && Math.abs(r.yr) < 0.25) a.t = a.d;
+      // the rest of the turn runs out by itself
+      if (Math.abs(w - r.yr / 3.5) < 0.07 && a.t > 0.1) a.t = a.d;
     }
   }
   /** things she thinks of by herself; null: nothing in particular */
@@ -344,24 +346,24 @@ export class Den {
       P.tail = [P.tail[0] * (1 - s), P.tail[1] * (1 - s * 0.7), m(P.tail[2], 't0'), m(P.tail[3], 't1')];
     } else if (a.n === 'gaze') {
       // measuring the height: head up, a shift of the weight, a look, a lower crouch
-      const k = pulse(a.t, 0, 0.45, 9, 10),
-        b = pulse(a.t, 0.45, 0.65, 0.8, 1.05);
+      const k = pulse(a.t, 0, 0.22, 9, 10),
+        b = pulse(a.t, 0.2, 0.33, 0.45, 0.62);
       P.la *= 1 - k;
       P.np -= (0.5 - 0.1 * b) * k;
       P.hp -= (0.47 - 0.14 * b) * k;
       P.dil = k;
-      P.hip = [P.hip[0] + 0.07 * Math.sin(a.t * 8) * b, P.hip[1] + 0.04 * b, P.hip[2] - 0.05 * b];
-      P.ro += 0.05 * Math.sin(a.t * 8) * b;
+      P.hip = [P.hip[0] + 0.07 * Math.sin(a.t * 14) * b, P.hip[1] + 0.04 * b, P.hip[2] - 0.05 * b];
+      P.ro += 0.05 * Math.sin(a.t * 14) * b;
     } else if (a.n === 'turn') {
       // the head goes first, the spine follows it round
-      const w = clamp(a.w || 0, -1, 1) * pulse(a.t, 0, 0.5, 20, 21);
+      const w = clamp(a.w || 0, -1, 1) * pulse(a.t, 0, 0.2, 20, 21);
       P.la *= 1 - 0.8 * Math.abs(w);
       P.hy += 0.5 * w;
       P.cu += 0.18 * w;
       P.hp += 0.1 * Math.abs(w);
     } else if (a.n === 'pleased') {
-      const k = pulse(a.t, 0, 0.4, a.d - 0.5, a.d);
-      P.ey = Math.min(P.ey, 1 - 0.85 * pulse(a.t, 0.2, 0.6, 1.2, a.d));
+      const k = pulse(a.t, 0, 0.3, a.d - 0.4, a.d);
+      P.ey = Math.min(P.ey, 1 - 0.85 * pulse(a.t, 0.15, 0.5, 0.95, a.d));
       P.hp -= 0.12 * k;
       P.tup = k;
     } else if (a.n === 'claw') this.claw(P, a);

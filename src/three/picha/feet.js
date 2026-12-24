@@ -196,7 +196,7 @@ const RY = [
   [0.83, 0],
 ];
 const PAIR = { front: ['fL', 'fR'], hind: ['hL', 'hR'] };
-const walkd_ = (a, b) => a === 'lie' && b === 'sit';
+const walkd_ = (a, b) => (a === 'lie' || a === 'loaf' || a === 'knead') && b === 'sit';
 const HIGH = ['stand', 'walk', 'leap'];
 const anchorOf = (a, b) => {
   if (a === 'sit' && b === 'stand') return 'hind';
@@ -223,6 +223,7 @@ export class Feet {
     this.tuck = 0;
     this.curl = 0;
     this.pull = {};
+    this.rv = [0, 0];
     this.real = {};
   }
   at(l, r) {
@@ -246,6 +247,10 @@ export class Feet {
       g = Math.min(g, 1 - ss(0.4, 1, (L[f][0] * 0.55 - lx) * d));
     }
     return g;
+  }
+  /** every paw is where it should be, and none is about to leave */
+  down() {
+    return FT.every((f) => !this.s[f].sw) && !(this.mv && this.mv.list.some((q) => !q.on));
   }
   plant(name) {
     const L = this.lay(name);
@@ -273,7 +278,8 @@ export class Feet {
         o.tl = 0;
         o.tk = null;
       }
-      if (from === 'walk' && o.sw && o.sw.gait && o.v) fly[f] = [...o.v];
+      // a paw that is in the air goes on from there to its new place
+      if (o.sw && o.v && (from === 'walk' ? o.sw.gait : from !== 'scratch' && to !== 'scratch' && o.y > 0.04)) fly[f] = [...o.v];
     }
     const sp = Math.hypot(this.vx, this.vz),
       r1 = { x: r.x, z: r.z, yaw: r.yaw + (r.yr || 0) / (from === 'walk' ? 9 : 3.5) };
@@ -306,7 +312,7 @@ export class Feet {
     if (goal) Object.assign(r1, goal);
     this.tame?.(r1, to);
     const list = [],
-      walkd = from === 'sit' && to === 'lie' ? 1 : from === 'lie' && to === 'sit' ? 2 : 0,
+      walkd = from === 'sit' && to === 'lie' ? 1 : walkd_(from, to) ? 2 : 0,
       one = (from === 'sit' && to === 'stand') || (to === 'sit' && HIGH.includes(from));
     let most = 0;
     const order =
@@ -347,10 +353,10 @@ export class Feet {
     const flat = ['sleep', 'lie', 'loaf', 'knead'],
       low = flat.includes(from) && flat.includes(to);
     const m = list.length;
-    d = Math.max(d, 0.42 + m * 0.17);
+    d = Math.max(d, 0.2 + m * 0.085);
     const span = 0.86 * d,
       sl = span / Math.max(m, 1),
-      T = clamp(sl * 1.45, 0.2, 0.4);
+      T = clamp(sl * 1.6, 0.15, 0.36);
     for (const f of FT) {
       this.s[f].sw = fly[f] || null;
       this.s[f].cy = 0;
@@ -366,6 +372,9 @@ export class Feet {
       vz: this.vz,
       glide,
       walked: from === 'walk',
+      // caught in the middle of another move: her weight does not stop dead
+      cx: sp > 0.3 ? 0 : this.rv[0],
+      cz: sp > 0.3 ? 0 : this.rv[1],
       low,
       down: to === 'lie' && from === 'sit',
       list: list.map((q, i) => ({
@@ -385,7 +394,7 @@ export class Feet {
       for (const q of mv.list) {
         const j = c[q.f[0]]++;
         q.t = d * (q.f[0] === 'h' ? 0.02 + 0.2 * j : rears ? 0.16 + 0.12 * j : 0.03 + 0.07 * j) + (rears || q.f[0] === 'f' ? 0 : 0.35 * d);
-        q.T = q.f[0] === 'h' ? 0.26 : 0.62;
+        q.T = q.f[0] === 'h' ? 0.2 : 0.42;
         q.lift = q.f[0] === 'h' ? 0.08 : 0;
       }
     }
@@ -412,12 +421,12 @@ export class Feet {
                   ? 0.12 + 0.15 * j
                   : 0.34 + 0.15 * j
                 : p === 'f'
-                  ? 0.13 + 0.16 * j
-                  : 0.45 + 0.2 * j
+                  ? 0.08 + 0.14 * j
+                  : 0.32 + 0.18 * j
               : p === 'h'
                 ? 0.1 + 0.19 * j
                 : 0.6 + 0.17 * j);
-        q.T = sp > 0.3 ? 0.3 : 0.34;
+        q.T = clamp(d * 0.3, 0.17, 0.34);
         q.lift = p === 'f' && !up && sp < 0.3 ? 0.1 : 0.1 + 0.12 * Math.min(1, q.D);
       });
       mv.k0 = up ? 0.06 : 0;
@@ -438,8 +447,8 @@ export class Feet {
       mv.k1 = 0.74;
     }
     {
-      const fT = Math.max(0, ...Object.values(fly).map((v) => v.T || 0));
-      if (fT) for (const q of this.mv.list) q.t += fT * 0.65;
+      // its neighbour waits for a paw that is still in the air; the other end does not, or the haunches come down behind her
+      for (const q of this.mv.list) q.t += 0.65 * Math.max(0, ...['L', 'R'].map((s) => fly[q.f[0] + s]?.T || 0));
     }
     if (sp > 0.3) this.mv.wait = 1;
     this.vx = this.vz = 0;
@@ -510,7 +519,9 @@ export class Feet {
     }
   }
   update(dt, name, ph, rate, walking, fromSleep) {
+    const { x, z } = this.root;
     this.tread(dt, name, ph, rate, walking, fromSleep);
+    this.rv = this.mv && !this.mv.leap && dt > 0.004 ? [(this.root.x - x) / dt, (this.root.z - z) / dt] : [0, 0];
     // what is underfoot: every paw rests at its own height, and her body follows the hind ones
     const r = this.root,
       m = { f: 0, h: 0 };
@@ -555,6 +566,10 @@ export class Feet {
           r.x = mix(m.x0 + m.vx * g, m.x1, u);
           r.z = mix(m.z0 + m.vz * g, m.z1, u);
         }
+        const u = Math.min(1, m.t / 0.35),
+          c = u * (1 - u) ** 2 * 0.35;
+        r.x += m.cx * c;
+        r.z += m.cz * c;
         if (m.w) {
           r.yaw = m.w[0] + m.w[1] * e;
           r.yr = 0;
@@ -698,7 +713,7 @@ export class Feet {
           worst = [f, w];
         }
       }
-      if (worst && busy < 2) this.step(worst[0], worst[1], 0, mix(0.24, 0.17, ss(0.8, 1.7, Math.abs(r.yr))), 0.1 + 0.1 * wd, r.yaw + r.yr * 0.16);
+      if (worst && busy < 2) this.step(worst[0], worst[1], 0, mix(0.21, 0.16, ss(0.8, 1.7, Math.abs(r.yr))), 0.1 + 0.1 * wd, r.yaw + r.yr * 0.16);
     }
     for (const f of FT) {
       const o = this.s[f],
@@ -715,6 +730,7 @@ export class Feet {
         o.sw = null;
         continue;
       }
+      const was = [o.x, o.y, o.z];
       s.t += dt;
       const k = clamp(s.t / s.T),
         e = ss(0.05, 0.95, k),
@@ -733,6 +749,7 @@ export class Feet {
         o.y = mix(s.y, s.up, e) + u * s.lift;
       }
       o.r = mix(s.r0, s.r, e);
+      o.v = [(o.x - was[0]) / Math.max(dt, 0.001), (o.y - was[1]) / Math.max(dt, 0.001), (o.z - was[2]) / Math.max(dt, 0.001)];
       {
         const g = 1 - Math.exp(-dt * 24);
         o.mt += (-u * 0.55 * (s.lo ?? 1) - o.mt) * g;
