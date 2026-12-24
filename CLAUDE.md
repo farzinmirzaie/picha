@@ -66,6 +66,9 @@ src/
   three/toys.ts        # ball of yarn, red dot, treats; feather.ts is the feather
   i18n/ui.ts           # i18n chrome dictionary: LOCALES + short per-language
                        # strings (nav, picker) via t(locale, key). See § Languages
+  i18n/majesty.ts      # copy of /majesty, i18n/age.ts: the age label. Apart from
+                       # content.ts so a page's script need not ship the prose of
+                       # the whole site; client scripts import them directly
   i18n/content.ts      # i18n page prose: get<Page>Copy(locale) + localize*()
                        # helpers (client-safe). All translated copy lives here
   layouts/Layout.astro # <html> shell, fonts, PWA, ClientRouter, shared scripts
@@ -360,7 +363,7 @@ the client writes via the PIN-gated `save_push_subscription` /
   camera. A tap that is on nobody goes to `visit()`: the rug sends her there, a
   piece of furniture gets a remark. Stroking has limits: the belly is a trap,
   under the chin is best (`picha.chin`), and `patience` runs out.
-- Remarks are `says` in `getMajestyCopy`, keyed by `StageRemark`. The first-visit
+- Remarks are `says` in `getMajestyCopy` (i18n/majesty.ts), keyed by `StageRemark`. The first-visit
   hint is remembered in localStorage `picha-audience`.
 - **Reduced motion**: she watches toys but does not chase; the dot does not roam.
 - **Coat is pure white, no collar** (owner's call: yellow in her photos was
@@ -376,6 +379,26 @@ the client writes via the PIN-gated `save_push_subscription` /
 - **Debugging**: put `data-debug` on `[data-majesty]` before the script runs and
   `window.majesty` exposes the model plus `debug.pause/advance/draw`, which is
   how to step her in a headless browser (software WebGL is slow).
+- **Fur runs in two passes** (`strands.js`). What is the same for a whole hair is
+  worked out once per hair into a small integer texture; the ribbon vertices only
+  read it. Both come from the one shader text in picha.js, cut at the line
+  `//@STRAND`: above it is per hair (never use `t` there), below per vertex. A
+  value from above that is needed below must go through PACK and UNPACK in
+  strands.js, or the ribbon shader does not compile. `renderShadow(renderer, cam)`
+  runs this pass too, so call it before every draw.
+- **Never let the vertex shader and its fallback drift**: devices without the
+  texture format run the uncut text. To see that path, make
+  `checkFramebufferStatus` return 0.
+- **Dressing her is sliced** (`await breathe()` in picha.js, about every 12 ms).
+  Put one into any new long loop. Random numbers must keep their order, or every
+  hair changes. Hot loops go into small functions of their own (`relax.js`): the
+  head's function is too long for a browser to optimise.
+- **Frame rate**: at most about 60, half of that when nothing but her breathing
+  has moved for 1.5 s (`settle` in stage.ts; new things that move belong in
+  `busy`), nothing when hidden or scrolled away. `judge` steps quality down below
+  about 33 fps and up again after a good stretch, waiting longer after each failure.
+- `majesty.astro` starts her files and the code together, after asking for WebGL
+  on the same canvas (three reuses that context).
 - The stage must be disposed on `astro:before-swap` (the page does this through
   an AbortController) or ClientRouter leaks a WebGL context per visit.
 

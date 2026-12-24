@@ -208,7 +208,8 @@ const round =
 </style>
 
 <script>
-  import { getMajestyCopy } from '../i18n/content';
+  import { getMajestyCopy } from '../i18n/majesty';
+  import { loadPicha } from '../three/picha/assets';
   import type { Stage, StageGame, StageView } from '../three/stage';
   import type { PichaAct, PichaLayer, PichaPart } from '../three/picha/picha';
 
@@ -295,13 +296,22 @@ const round =
       const old = $<HTMLCanvasElement>('canvas');
       const canvas = old.cloneNode() as HTMLCanvasElement;
       old.replaceWith(canvas);
+      const onProgress = (p: number) => (bar.style.transform = `scaleX(${Math.max(0.03, p)})`);
+      const files = new AbortController();
+      signal.addEventListener('abort', () => files.abort(), { signal: files.signal });
       try {
+        // Ask for the graphics first: no point downloading her for a device that cannot draw her. (three finds this context again)
+        if (!canvas.getContext('webgl2', { antialias: true })) throw new Error('no WebGL');
+        // the code and her files come down side by side
+        const assets = loadPicha({ signal: files.signal, onProgress: (p) => onProgress(p * 0.7) });
+        assets.catch(() => {}); // looked at where it is awaited
         const { createStage } = await import('../three/stage');
         const made = await createStage({
           canvas,
           signal,
+          assets,
           measurements: JSON.parse(root.dataset.size ?? '{}'),
-          onProgress: (p) => (bar.style.transform = `scaleX(${Math.max(0.03, p)})`),
+          onProgress,
           onSay: (about) => {
             const lines = c.says[about];
             say(lines[Math.floor(Math.random() * lines.length)]);
@@ -329,6 +339,7 @@ const round =
         else say(c.hint, false, 9000);
         if (import.meta.env.DEV || root.dataset.debug !== undefined) Object.assign(window, { majesty: made });
       } catch (err) {
+        files.abort();
         if (signal.aborted) return;
         console.error('[majesty]', err);
         fail(/webgl/i.test(String(err)) ? c.failed.noGraphics : c.failed.other);
@@ -373,6 +384,8 @@ const round =
     receive();
   }
 
+  // the event waits for fonts and pictures on a first visit; she need not
+  enter();
   document.addEventListener('astro:page-load', enter);
   document.addEventListener('astro:before-swap', () => {
     leave?.abort();

@@ -140,7 +140,7 @@ const appTitle =
     <script>
       import { inDaysLabel } from '../lib/dates';
       import { t as tr } from '../i18n/ui';
-      import { ageLabelI18n } from '../i18n/content';
+      import { ageLabelI18n } from '../i18n/age'; // on every page, so not by way of content.ts
 
       // Everything here re-runs after ClientRouter page swaps (astro:page-load).
       function hydrate() {

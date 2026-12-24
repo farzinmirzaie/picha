@@ -33,6 +33,8 @@ export interface PichaOptions {
   lowDetail?: boolean;
   reducedMotion?: boolean;
   measurements?: PichaMeasurements;
+  /** gives up building her when the visitor leaves */
+  signal?: AbortSignal;
   onStage?: (step: 'coat' | 'face' | 'ready') => void;
   /** she reacted to being touched; the page decides on the words */
   onSay?: (about: PichaZone | 'purr' | 'throned' | 'scratched') => void;
@@ -46,7 +48,9 @@ export interface Picha {
   shadowGLSL: string;
   contacts: IUniform<Vector4[]>;
   update(dt: number, eye: Vector3, pointer: Vector2): void;
-  renderShadow(renderer: WebGLRenderer): void;
+  /** prepare the shaders of renderShadow() in the background */
+  compile(renderer: WebGLRenderer): Promise<void>;
+  renderShadow(renderer: WebGLRenderer, camera: Camera): void;
   act(name: PichaAct): void;
   hit(ndc: Vector2, camera: Camera): PichaZone | null;
   stroke(ndc: Vector2, camera: Camera): PichaZone | null;

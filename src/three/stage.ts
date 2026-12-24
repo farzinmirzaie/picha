@@ -15,7 +15,7 @@ import {
   type PichaMeasurements,
   type PichaZone,
 } from './picha/picha';
-import { loadPicha } from './picha/assets';
+import type { loadPicha } from './picha/assets';
 import { createFeather } from './feather';
 import { RUG, createRoom, type PropName, type RoomTheme } from './room';
 import { createToys, type ToyRemark } from './toys';
@@ -43,7 +43,9 @@ export interface StageOptions {
   canvas: HTMLCanvasElement;
   measurements: PichaMeasurements;
   signal: AbortSignal;
-  /** 0..1 over the download, then the building steps */
+  /** her files, already on their way */
+  assets: ReturnType<typeof loadPicha>;
+  /** the building steps, 0.75..1 */
   onProgress: (share: number) => void;
   onSay: (about: StageRemark) => void;
   onView: (view: StageView) => void;
@@ -118,7 +120,6 @@ export async function createStage(o: StageOptions) {
   const phone = matchMedia('(max-width: 767px)').matches || matchMedia('(pointer: coarse)').matches;
   const modest = phone || (navigator.hardwareConcurrency || 8) <= 4;
 
-  // Ask for the graphics first: no point downloading her for a device that cannot draw her.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 0.93;
@@ -127,9 +128,10 @@ export async function createStage(o: StageOptions) {
   let heading = 'sit';
   let picha: Awaited<ReturnType<typeof createPicha>>;
   try {
-    const assets = await loadPicha({ signal, onProgress: (p) => o.onProgress(p * 0.7) });
+    const assets = await o.assets;
     picha = await createPicha({
       assets,
+      signal,
       strands: modest ? 150_000 : 320_000,
       lowDetail: modest,
       reducedMotion: reduced,
@@ -301,8 +303,11 @@ export async function createStage(o: StageOptions) {
   const DPR = Math.min(devicePixelRatio || 1, 2);
   const LEVELS = [
     { dpr: DPR, fur: 1 },
+    // small steps, so that nobody sees one happen
+    { dpr: Math.min(DPR, 1.75), fur: 0.9 },
     { dpr: Math.min(DPR, 1.5), fur: 0.8 },
-    { dpr: Math.min(DPR, 1.15), fur: 0.62 },
+    { dpr: Math.min(DPR, 1.3), fur: 0.7 },
+    { dpr: Math.min(DPR, 1.15), fur: 0.6 },
     { dpr: 1, fur: 0.42 },
   ];
   const size = () => {
@@ -532,32 +537,82 @@ export async function createStage(o: StageOptions) {
   const draw = () => {
     // under the floor there is no room, only the disc behind her paws
     backU.uK.value = cam.position.y > 0.05 ? 0 : 1;
-    picha.renderShadow(renderer);
+    picha.renderShadow(renderer, cam);
     renderer.render(scene, cam);
   };
 
-  // Frame pacing: smooth out the clock, and shed pixels then hairs if the phone struggles.
+  // Frame pacing: smooth out the clock, draw no more often than it is worth, and trade pixels, then hairs, for speed.
   let last = performance.now();
   let smooth = 16.7;
   let debt = 0;
+  let fur = 1;
+  let gap = 16.7; // time between frames we aim for
+  let tick = 16.7; // one refresh of the screen
+  let beat = last;
+  let skipped = 0;
+  // seconds since anything but her breathing happened: a touch, a toy, a step, the camera
+  let quiet = 0;
+  let seen = '';
+  const ball = new THREE.Vector3();
+  const settle = (dt: number) => {
+    const { x, z, yaw } = picha.root;
+    const p = cam.position;
+    const t = ctl.target; // up close the camera breathes with her; only turning it counts
+    const now = [x, z, yaw, p.x - t.x, p.y - t.y, p.z - t.z].map((v) => v.toFixed(2)).join() + picha.pose;
+    const rolling = ball.distanceToSquared(toys.at) > 1e-6;
+    const busy = touching || fly || rolling || feather.on || toys.dotOn || picha.doing || (picha.bound && !picha.perch) || now !== seen;
+    ball.copy(toys.at);
+    seen = now;
+    quiet = busy ? 0 : quiet + dt;
+  };
   let sum = 0;
   let count = 0;
-  let fur = 1;
-  const frame = (now: number) => {
-    const ms = now - last;
-    last = now;
-    if (ms < 400 && clock > 1.5) {
-      sum += ms;
-      if (++count === 45) {
-        if (sum / count > 30 && level < LEVELS.length - 1) {
-          level++;
-          size();
-        }
-        sum = count = 0;
+  let good = 0;
+  /** how long things must go well before a step back up; doubles each time that turns out to be too much */
+  let wait = 8;
+  let trial = 0;
+  const judge = (ms: number) => {
+    sum += ms;
+    if (++count < 45 && (sum < 1500 || count < 12)) return;
+    const mean = sum / count;
+    const before = level;
+    if (mean > Math.max(30, gap * 1.35) && level < LEVELS.length - 1) {
+      if (trial > 0) wait = Math.min(300, wait * 2);
+      level = Math.min(LEVELS.length - 1, level + (mean > 60 ? 2 : 1));
+      good = trial = 0;
+    } else if (gap < 20) {
+      // only a full-rate stretch says anything about what the device could do
+      good = mean < 19 ? good + sum / 1000 : 0;
+      trial = Math.max(0, trial - sum / 1000);
+      if (level && good > wait) {
+        level--;
+        good = 0;
+        trial = 10;
       }
     }
-    if (fur > LEVELS[level].fur) {
-      fur = Math.max(LEVELS[level].fur, fur - Math.min(ms, 50) / 6000);
+    if (level !== before) size();
+    sum = count = 0;
+  };
+  const frame = (now: number) => {
+    // the screen's own pace: the shortest recent wait between two calls
+    const t = now - beat;
+    beat = now;
+    if (t > 3) tick = Math.min(t, tick + 0.02);
+    // 60 a second is plenty, and half of that while she only breathes
+    const goal = quiet > 1.5 ? 33.4 : 16.7;
+    if (goal > 20 !== gap > 20) {
+      gap = smooth = goal;
+      sum = count = debt = 0;
+    }
+    if (++skipped < Math.floor(goal / tick + 0.1) && now - last < goal - 2) return;
+    skipped = 0;
+    const ms = now - last;
+    last = now;
+    if (ms < 400 && clock > 1.5) judge(ms);
+    const want = LEVELS[level].fur;
+    if (fur !== want) {
+      const step = Math.min(ms, 50) / 6000;
+      fur = fur > want ? Math.max(want, fur - step) : Math.min(want, fur + step);
       picha.setDensity(fur);
     }
     const m = Math.min(ms, 50);
@@ -566,17 +621,50 @@ export async function createStage(o: StageOptions) {
     const u = Math.max(4, Math.min(50, smooth + debt * 0.08));
     debt -= u - smooth;
     advance(u / 1000);
+    settle(u / 1000);
     draw();
   };
+  let inView = true;
   const run = () => {
-    last = performance.now();
-    renderer.setAnimationLoop(document.hidden ? null : frame);
+    last = beat = performance.now();
+    sum = count = 0;
+    renderer.setAnimationLoop(document.hidden || !inView ? null : frame);
   };
-  document.addEventListener('visibilitychange', run, { signal: off.signal });
+  const sight = new IntersectionObserver(([e]) => {
+    if (inView === e.isIntersecting) return;
+    inView = e.isIntersecting;
+    run();
+  });
+
+  function dispose() {
+    renderer.setAnimationLoop(null);
+    off.abort();
+    watcher.disconnect();
+    sight.disconnect();
+    ctl.dispose();
+    feather.dispose();
+    picha.dispose();
+    env.dispose();
+    toys.dispose();
+    room.dispose();
+    backG.dispose();
+    backdrop.material.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
 
   advance(0.001);
+  // the programs are built side by side in the background; drawing right away would wait for them one by one
+  // (hers first: it settles which materials the scene will use)
+  await Promise.all([picha.compile(renderer), renderer.compileAsync(scene, cam)]);
+  if (signal.aborted) {
+    dispose();
+    throw new DOMException('left the room', 'AbortError');
+  }
   draw();
   run();
+  document.addEventListener('visibilitychange', run, { signal: off.signal });
+  sight.observe(canvas);
 
   return {
     picha,
@@ -640,22 +728,8 @@ export async function createStage(o: StageOptions) {
       if (on) picha.purr.wakeUp();
     },
     /** for tests: run the clock by hand */
-    debug: { advance, draw, cam, ctl, toys, room, renderer, scene, pause: () => renderer.setAnimationLoop(null), level: () => level },
-    dispose() {
-      renderer.setAnimationLoop(null);
-      off.abort();
-      watcher.disconnect();
-      ctl.dispose();
-      feather.dispose();
-      picha.dispose();
-      env.dispose();
-      toys.dispose();
-      room.dispose();
-      backG.dispose();
-      backdrop.material.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-    },
+    debug: { advance, draw, cam, ctl, toys, room, renderer, scene, pause: () => renderer.setAnimationLoop(null), pace: () => ({ level, gap, tick, quiet, fur, wait }), level: () => level },
+    dispose,
   };
 }
 

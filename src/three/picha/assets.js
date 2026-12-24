@@ -108,7 +108,11 @@ export function unpack(buffer) {
       for (let i = 0; i < length; i++) bytes[i * width + q] = from[q * length + i];
     // typed arrays wrap on overflow, exactly as the packer's differences did
     for (let i = stride; i < length; i++) out[i] += out[i - stride];
-    arrays[k] = SCALE[k] ? Float32Array.from(out, (v) => v / SCALE[k]) : out;
+    arrays[k] = out;
+    if (SCALE[k]) {
+      const f = (arrays[k] = new Float32Array(length));
+      for (let i = 0; i < length; i++) f[i] = out[i] / SCALE[k];
+    }
   }
   return { meta, arrays };
 }
