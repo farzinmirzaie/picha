@@ -58,9 +58,11 @@ src/
   lib/sb.ts            # Supabase REST/RPC helpers for client scripts
   three/picha/         # her 3D model, standalone: no page, scene or copy inside.
                        # createPicha() in picha.js, typed by picha.d.ts
-  three/stage.ts       # the scene around her for /majesty (rug, halo, light,
-                       # camera, touch, frame pacing), in the site's colours
-  three/feather.ts     # the feather toy
+  three/stage.ts       # the scene around her for /majesty (theme colours, light,
+                       # camera, touch, frame pacing); puts the parts together
+  three/room.ts        # her playroom: wall, floor + rug, furniture (LAYOUT)
+  three/solid.ts       # Workshop (furniture from formulas, one mesh) + its shader
+  three/toys.ts        # ball of yarn, red dot, treats; feather.ts is the feather
   i18n/ui.ts           # i18n chrome dictionary: LOCALES + short per-language
                        # strings (nav, picker) via t(locale, key). See § Languages
   i18n/content.ts      # i18n page prose: get<Page>Copy(locale) + localize*()
@@ -301,7 +303,7 @@ the client writes via the PIN-gated `save_push_subscription` /
 ### Her Majesty in 3D (`/majesty`)
 
 - **Three layers, keep them apart.** `src/three/picha/` is the cat and knows
-  nothing about the site; `src/three/stage.ts` is the room around her;
+  nothing about the site; `src/three/*.ts` is the room, the toys and the camera;
   `majesty.astro` is buttons and copy. A new scene should reuse the model as is.
 - **What downloads when.** First visit: the stage chunk (three.js + model code)
   and about 1.6 MB of `assets/` (body, pads, bust, four pictures). **Everything
@@ -321,6 +323,24 @@ the client writes via the PIN-gated `save_push_subscription` /
   mouth). The mouth must stay hidden on the anatomy layers (`layerName`).
 - **Her size is live**: the page passes the latest weight + measurements from
   the ledgers to `measure()`, so logging them resizes her on the next build.
+- **The playroom is all code** (no textures, no models): the wall and the floor
+  are one shader each, all furniture is one mesh. Furniture stands where `LAYOUT`
+  in room.ts puts it; its shadows, taps and fading (when it is between the camera
+  and her) follow from that. **Nothing may stand closer than 9 to the middle of
+  the rug**: her tail reaches 8.8 when she turns at the edge. Under the floor
+  (paws view) the room is hidden and the plain disc is shown.
+- **Playing**: `stage.play(call | treat | ball | feather | laser)`. The page has
+  one row of play chips, which gives way to the layer chips while looking inside,
+  so there are never more than two rows. Toys only report where they are; what she
+  does about it is `life.js` (`play` for things in the air, `hunt` for things on
+  the floor, `errand` for being sent somewhere, `nibble` for eating).
+- **Whose touch is it** (stage.ts, `pointerdown`): the ball, then her, then the
+  camera. A tap that is on nobody goes to `visit()`: the rug sends her there, a
+  piece of furniture gets a remark. Stroking has limits: the belly is a trap,
+  under the chin is best (`picha.chin`), and `patience` runs out.
+- Remarks are `says` in `getMajestyCopy`, keyed by `StageRemark`. The first-visit
+  hint is remembered in localStorage `picha-audience`.
+- **Reduced motion**: she watches toys but does not chase; the dot does not roam.
 - **Coat is pure white, no collar** (owner's call: yellow in her photos was
   medicine).
 - **Part names stay in anatomical English/Latin** in every locale; only the

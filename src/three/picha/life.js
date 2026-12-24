@@ -600,6 +600,7 @@ export const staged = (a, b, k, S) => {
   return o;
 };
 export const HOLD = { groom: 13.5, yawn: 4.5, wiggle: 2.3, pounce: 1.26, stretch: 4 };
+HOLD.sniff = 5.4; // nose down to something on the floor (errand), and eating it
 const BASE = { groom: ['sit', 'lie', 'loaf'], yawn: ['sit', 'lie', 'loaf', 'stand'] };
 const pulse = (t, a, b, c, d) => ss(a, b, t) * (1 - ss(c, d, t));
 // The yawn, moment by moment (seconds): a breath in and heavy lids, the mouth opens slowly and then wide, a held peak, a quick close, a lick, two slow blinks
@@ -754,6 +755,7 @@ export class Life {
       let L = o.far ?? 2.7;
       while (L > 0 && (Math.abs(r.x + Math.sin(a) * L) > 5 || Math.abs(r.z + Math.cos(a) * L - 0.6) > 4))
         L -= 0.1;
+      while (L > 0 && Math.hypot(r.x + Math.sin(a) * L, r.z + Math.cos(a) * L - 0.6) > 4.4) L -= 0.1; // and stay on the rug
       L = Math.max(0, L);
       this.feet.leap(Math.sin(a) * L, Math.cos(a) * L);
     }
@@ -881,6 +883,18 @@ export class Life {
       r.x += vx * dt;
       r.z += vz * dt;
       this.wt = (this.wt || 0) + dt;
+      // Sent somewhere, or hunting: she stops a set distance short, and turns on the spot rather than circle
+      // what she came for or step off the rug.
+      const sent = this.way === this.errandWay;
+      if (sent || (this.toy && this.hunting)) {
+        const there = sent && d < this.near + 0.1;
+        if (there && Math.abs(w) < 0.22) this.wt = 99;
+        else if (there || (Math.abs(w) > 0.22 && this.atEdge())) {
+          r.x -= vx * dt;
+          r.z -= vz * dt;
+          this.feet.vx = this.feet.vz = 0;
+        }
+      }
       if (d < 1 || this.wt > 16) {
         this.wt = 0;
         this.way = null;
@@ -894,6 +908,7 @@ export class Life {
     }
     this.sp = sp;
     if (o.calm) return;
+    if (this.toy && this.hunting) return this.hunt(dt, settled);
     if (this.toy) return this.play(dt, settled);
     if (
       this.auto &&
@@ -953,6 +968,70 @@ export class Life {
       this.toyT = -0.15 * this.R();
       this.bat = { t: 0, s: w > 0 ? 'L' : 'R' };
     }
+  }
+  // ---- the playground: things the room asks of her (used through picha.goTo / picha.setPrey)
+  /** Walk to a spot, stop `near` short of it, then do `then`. */
+  errand(x, z, near, then) {
+    this.walkTo(x, z, then);
+    this.errandWay = this.way;
+    this.errandAt = [x, z];
+    this.near = near;
+    this.wt = 0;
+    this.hold = 0;
+    this.idle = -25;
+    this.root.y = 0;
+  }
+  /** at the edge of the rug and facing off it */
+  atEdge() {
+    const r = this.root;
+    return Math.hypot(r.x, r.z - 0.6) > 3.8 && r.x * Math.sin(r.yaw) + (r.z - 0.6) * Math.cos(r.yaw) > 0;
+  }
+  /** Like play(), for something that runs along the floor: she walks after it first. */
+  hunt(dt, settled) {
+    const st = this.st,
+      r = this.root,
+      dx = this.toy.x - r.x,
+      dz = this.toy.z - r.z,
+      d = Math.hypot(dx, dz),
+      w = Math.abs(wrap(Math.atan2(dx, dz) - r.yaw));
+    if (this.act || this.queue.length) return this.play(dt, settled);
+    if (st.name === 'walk' || st.q.some((q) => q[0] === 'walk')) {
+      this.way = [this.toy.x, this.toy.z];
+      this.wt = 0;
+      this.toyT += dt;
+      // near enough to stalk, or nowhere left to go
+      if (st.name === 'walk' && st.k === 1 && w < 0.5 && (d < 3.1 || this.atEdge())) {
+        this.way = null;
+        this.pose('crouch');
+        this.toyT = 0.4;
+      }
+      return;
+    }
+    if (settled && this.toyT > 0.9 && (d > 4.3 || (w > 1.3 && d > 1.6)) && Math.hypot(this.toy.x, this.toy.z - 0.6) < 4.6) {
+      this.toyT = 0;
+      this.way = [this.toy.x, this.toy.z];
+      this.wt = 0;
+      this.pose('walk');
+      return;
+    }
+    this.play(dt, settled);
+  }
+  nibble(P, a) {
+    const r = this.root,
+      [x, z] = this.errandAt || [r.x, r.z],
+      w = clamp(wrap(Math.atan2(x - r.x, z - r.z) - r.yaw), -0.5, 0.5),
+      k = pulse(a.t, 0, 0.9, a.d - 1, a.d - 0.1),
+      eat = pulse(a.t, 1.5, 1.8, a.d - 1.6, a.d - 1.2),
+      b = Math.sin(a.t * 13);
+    P.la *= 1 - k;
+    P.cu += w * 0.5 * k;
+    P.hy += w * 0.5 * k;
+    P.np += 0.42 * k;
+    P.hp += (0.22 + 0.025 * b * (1 - eat) + 0.05 * Math.sin(a.t * 7) * eat) * k;
+    P.sh -= 0.03 * k;
+    P.jw = Math.max(P.jw, 0.12 * eat * (0.5 + 0.5 * Math.sin(a.t * 14)));
+    P.tg = pulse(a.t, a.d - 1.1, a.d - 0.95, a.d - 0.7, a.d - 0.5);
+    P.ey = Math.min(P.ey, 1 - 0.35 * k);
   }
   // ---- turns the current act into numbers on top of the pose. Returns paws that must reach a point.
   overlay(P, t, o) {
@@ -1087,6 +1166,9 @@ export class Life {
           P.tail = [P.tail[0] * (1 - q), P.tail[1] * (1 - q * 0.7), m(P.tail[2], 't0'), m(P.tail[3], 't1')];
           break;
         }
+        case 'sniff':
+          this.nibble(P, a);
+          break;
         case 'groom': {
           const e = pulse(a.t, 0, 1.0, a.d - 1.1, a.d),
             c = Math.max(0, a.t - 0.8) % 5.8,
@@ -1131,6 +1213,13 @@ export class Life {
         P.sp = [P.sp[0] - 0.05 * L, P.sp[1] - 0.05 * L, P.sp[2]];
       }
       P.la *= 1 - 0.6 * L;
+    }
+    // under the chin: she stretches into it (picha.chin)
+    this.chinK = (this.chinK || 0) + ((this.chin && z === 'head' ? L : 0) - (this.chinK || 0)) * (1 - Math.exp(-o.dt * 4));
+    if (this.chinK > 0.01) {
+      P.hp -= 0.34 * this.chinK;
+      P.np -= 0.1 * this.chinK;
+      P.ey = Math.min(P.ey, mix(1, 0.12, this.chinK));
     }
     const q = t - this.trap;
     if (q < 2.2) {

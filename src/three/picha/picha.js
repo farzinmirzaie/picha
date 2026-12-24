@@ -4336,6 +4336,31 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     set onBat(f) {
       life.onBat = f;
     },
+    // ---------- for the playground around her ----------
+    /** Walk to a spot on the floor, stop `near` short of it, then do `then` in order ('sniff' eats what is there). */
+    goTo(x, z, near = 1, then = ['sit']) {
+      life.errand(x, z, near, [...then]);
+    },
+    /** Something that runs along the floor (world position, moved by the scene): she walks after it, or null. */
+    setPrey(p) {
+      life.hunting = !!p;
+      this.setToy(p);
+    },
+    /** the act she is in the middle of and how far along, or null */
+    get doing() {
+      const a = life.act;
+      return a && { name: a.n, t: a.t, of: a.d };
+    },
+    /** the hand on her head is under the chin */
+    set chin(on) {
+      life.chin = on;
+    },
+    /** She has had enough: ears out, tail lashing. */
+    huff() {
+      petting = 0;
+      life.lash = 1;
+      life.love *= 0.5;
+    },
     setLight(key, ambient) {
       U.uKC.value.set(...key);
       U.uAC.value.set(...ambient);

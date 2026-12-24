@@ -1,7 +1,7 @@
 /**
- * The scene around Picha for the "Her Majesty" page: a blush rug on a paper
- * sweep, the app's colours in light and dark, the camera and the hands.
- * She is imported whole from ./picha and never touched from here.
+ * The scene around Picha for the "Her Majesty" page: the app's colours in light
+ * and dark, the camera and the hands. Her room is room.ts, what moves in it is
+ * toys.ts and feather.ts. She is imported whole from ./picha.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -16,8 +16,24 @@ import {
 } from './picha/picha';
 import { loadPicha } from './picha/assets';
 import { createFeather } from './feather';
+import { RUG, createRoom, type PropName, type RoomTheme } from './room';
+import { createToys, type ToyRemark } from './toys';
 
 export type StageView = 'full' | 'face' | 'paws';
+/** things to do with her */
+export type StageGame = 'call' | 'treat' | 'ball' | 'feather' | 'laser';
+/** everything the page has a line for */
+export type StageRemark =
+  | PichaZone
+  | PropName
+  | ToyRemark
+  | 'purr'
+  | 'chin'
+  | 'enough'
+  | 'go'
+  | 'coming'
+  | 'ignored'
+  | 'here';
 
 export interface StageOptions {
   canvas: HTMLCanvasElement;
@@ -25,7 +41,7 @@ export interface StageOptions {
   signal: AbortSignal;
   /** 0..1 over the download, then the building steps */
   onProgress: (share: number) => void;
-  onSay: (about: PichaZone | 'purr') => void;
+  onSay: (about: StageRemark) => void;
   onView: (view: StageView) => void;
   /** a part was tapped while looking inside (null: a tap on nothing) */
   onPart: (part: PichaPart | null) => void;
@@ -33,22 +49,14 @@ export interface StageOptions {
 }
 
 type RGB = [number, number, number];
-interface Theme {
-  /** backdrop: top, bottom, the halo behind her */
-  top: string;
-  low: string;
-  halo: string;
-  rug: string;
-  weave: string;
-  trim: string;
-  shadow: string;
+interface Theme extends RoomTheme {
   key: RGB;
   ambient: RGB;
   sun: number;
   env: number;
 }
 
-// Her coat is as white as the paper, so the backdrop stays a few shades deeper than the page.
+// Her coat is as white as the paper, so the wall stays a few shades deeper than the page.
 const LIGHT: Theme = {
   top: '#f3cddc',
   low: '#f0d9d2',
@@ -57,6 +65,13 @@ const LIGHT: Theme = {
   weave: '#d9729a',
   trim: '#e9b45e',
   shadow: '#6b2c48',
+  wood: '#d7a27c',
+  sky: '#93b7e0',
+  dusk: '#f6d6cf',
+  hill: '#b9a3bd',
+  beam: [0.3, 0.27, 0.2],
+  glow: [0, 0, 0],
+  night: 0,
   key: [1, 0.985, 0.97],
   ambient: [1, 0.97, 0.985],
   sun: 2,
@@ -70,6 +85,13 @@ const DARK: Theme = {
   weave: '#84385a',
   trim: '#b87f35',
   shadow: '#0c070b',
+  wood: '#5a3a37',
+  sky: '#1b1838',
+  dusk: '#5a3355',
+  hill: '#1c1426',
+  beam: [0.2, 0.26, 0.55],
+  glow: [0.5, 0.3, 0.14],
+  night: 1,
   key: [0.94, 0.8, 0.7],
   ambient: [0.62, 0.55, 0.62],
   sun: 1.4,
@@ -81,32 +103,6 @@ void main(){vec3 c=mix(uLow,uTop,smoothstep(.15,.85,u.y));vec2 p=(gl_FragCoord.x
  float px=1.5/uDisc.z;c=mix(c,uHalo,(1.-smoothstep(1.-px,1.+px,r))*.92*uK);
  c=mix(c,uHalo,(smoothstep(1.07-px,1.07+px,r)-smoothstep(1.085-px,1.085+px,r))*.75*uK);
  gl_FragColor=vec4(c,1.);
-#include <colorspace_fragment>
-}`;
-
-// Rug and shadow in one sheet; bare floor is see-through so the backdrop shows.
-const floorFrag = (shadow: string, n: number) => `${shadow}
-uniform vec3 uRug,uWeave,uTrim,uShade;uniform vec4 uBl[${n}];uniform vec2 uAt;varying vec3 W;
-float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
-float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
-float toe(vec2 p,vec2 c,vec2 s){return length((p-c)/s)-1.;}
-float paw(vec2 p){float d=toe(p,vec2(0.,-.18),vec2(.34,.28));d=min(d,toe(p,vec2(-.42,.12),vec2(.13,.18)));d=min(d,toe(p,vec2(-.16,.36),vec2(.13,.19)));d=min(d,toe(p,vec2(.16,.36),vec2(.13,.19)));return min(d,toe(p,vec2(.42,.12),vec2(.13,.18)));}
-void main(){vec2 p=W.xz-vec2(0.,.5);float r=length(p),a=atan(p.y,p.x),R=5.6;
- float w=fwidth(r)*.75+.004,edge=R+.07*abs(cos(a*36.));
- float on=1.-smoothstep(edge-w,edge+w,r);
- float pile=nn(W.xz*9.+nn(W.xz*3.)*3.)*.6+nn(W.xz*31.)*.4;
- vec3 c=mix(uRug,uWeave,.25+.5*nn(W.xz*1.3));
- // a ring of paw prints between two bands of trim
- float seg=6.28318/24.,k=mod(a+seg*.5,seg)-seg*.5;vec2 q=vec2(k*4.55,r-4.55)/.36;q.x=-q.x;q.y=-q.y;float pw=fwidth(q.x)+.02;
- c=mix(c,mix(uWeave,vec3(1.),.42),(1.-smoothstep(-pw,pw,paw(q)))*.85);
- float b=1.-smoothstep(.035,.035+w,abs(r-5.22));b=max(b,1.-smoothstep(.022,.022+w,abs(r-3.86)));b=max(b,smoothstep(R-.14-w,R-.14+w,r));
- c=mix(c,uTrim,b*.92);c*=.80+.34*pile;
- float o=1.;for(int i=0;i<${n};i++){vec3 d=uBl[i].xyz-W;float s=uBl[i].w,l=dot(d,d);o*=1.-.62*clamp(max(d.y,.05)*s*s/(l*sqrt(l))*1.1,0.,1.);}
- float s=0.;for(int i=0;i<3;i++)s+=shade(W,.003,.014+.016*float(i));s/=3.;
- float dark=mix(1.,mix(.55,1.,s),smoothstep(4.6,3.4,length(W.xz-uAt)))*mix(.34,1.,o);
- vec3 col=mix(uShade,c*mix(uShade/max(max(uShade.r,uShade.g),uShade.b)*.35,vec3(1.),dark),on);
- float al=mix((1.-dark)*.62,1.,on);
- gl_FragColor=vec4(col,al);
 #include <colorspace_fragment>
 }`;
 
@@ -186,31 +182,18 @@ export async function createStage(o: StageOptions) {
   backdrop.renderOrder = -10;
   scene.add(backdrop);
 
-  const floorU = {
-    ...picha.uniforms,
-    uRug: colour(),
-    uWeave: colour(),
-    uTrim: colour(),
-    uShade: colour(),
-    uAt: { value: new THREE.Vector2() },
-  };
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 40),
-    new THREE.ShaderMaterial({
-      uniforms: floorU,
-      transparent: true,
-      depthWrite: false,
-      vertexShader:
-        'varying vec3 W;void main(){W=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}',
-      fragmentShader: floorFrag(picha.shadowGLSL, picha.contacts.value.length),
-    }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.renderOrder = -5;
-  scene.add(floor);
+  const room = createRoom(picha);
+  scene.add(room.group);
 
   const feather = createFeather(picha);
-  scene.add(feather.group);
+  const toys = createToys(picha, room, { reduced, onSay: o.onSay });
+  scene.add(feather.group, toys.group);
+  picha.onBat = () => (feather.on ? feather.bat() : toys.bat());
+  /** the feather and the red dot go back in the drawer */
+  const putAway = () => {
+    if (feather.on) feather.show(false);
+    if (toys.dotOn) toys.dot(false);
+  };
 
   // ---------- light and dark ----------
   const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -219,10 +202,7 @@ export async function createStage(o: StageOptions) {
     backU.uTop.value.set(t.top);
     backU.uLow.value.set(t.low);
     backU.uHalo.value.set(t.halo);
-    floorU.uRug.value.set(t.rug);
-    floorU.uWeave.value.set(t.weave);
-    floorU.uTrim.value.set(t.trim);
-    floorU.uShade.value.set(t.shadow);
+    room.theme(t);
     picha.setLight(t.key, t.ambient);
     sun.intensity = t.sun;
     scene.environmentIntensity = t.env;
@@ -284,6 +264,7 @@ export async function createStage(o: StageOptions) {
   };
   const look = (k: StageView, now = false) => {
     view = k;
+    if (k !== 'full') putAway();
     const below = k === 'paws';
     picha.setBelow(below);
     ctl.maxPolarAngle = below ? 2.95 : 1.5;
@@ -329,7 +310,7 @@ export async function createStage(o: StageOptions) {
     renderer.setSize(width, height, false);
     cam.aspect = width / height;
     // the buttons sit on the lower edge, so her stage is centred a little above the middle
-    cam.setViewOffset(width, height, 0, Math.min(46, height * 0.06), width, height);
+    cam.setViewOffset(width, height, 0, Math.min(62, height * 0.08), width, height);
     cam.updateProjectionMatrix();
     const r = Math.min(width * 0.46, height * 0.36);
     backU.uDisc.value.set((width / 2) * dpr, height * 0.6 * dpr, r * dpr, 1);
@@ -349,7 +330,64 @@ export async function createStage(o: StageOptions) {
   const ndc = new THREE.Vector2();
   const gaze = new THREE.Vector2();
   const fingers = new Set<number>();
-  let press: { id: number; x: number; y: number; on: boolean } | null = null;
+  /** on: this touch belongs to her or a toy, not to the camera */
+  let press: { id: number; x: number; y: number; t: number; on: boolean } | null = null;
+  // how she takes it: seconds of stroking left in her, how long she stays cross, time spent on the belly
+  let patience = 16;
+  let cross = 0;
+  let belly = 0;
+  let chinned = 0;
+  let snubs = 0;
+  let walks = 0;
+  const probe = new THREE.Vector3();
+  const remark = (about: StageRemark, odds = 1) => Math.random() < odds && o.onSay(about);
+  /** where you stroke matters: under the chin is best, the belly is a trap, and everything has a limit */
+  const handle = (e: PointerEvent) => {
+    if (cross > 0) return picha.endStroke();
+    const zone = picha.stroke(ndc, cam);
+    const dt = Math.min(0.1, (e.timeStamp - strokedAt) / 1000);
+    strokedAt = e.timeStamp;
+    if (!zone) return;
+    if (zone === 'belly') {
+      belly += dt;
+      if (belly > 0.45) {
+        picha.tap(ndc, cam);
+        belly = 0;
+        cross = 3;
+      }
+      return;
+    }
+    if (zone === 'head') {
+      probe.copy(picha.headPoint());
+      probe.y -= 0.16;
+      const under = ndc.y < probe.project(cam).y;
+      picha.chin = under;
+      if (under && !chinned && picha.life.love > 0.3) {
+        chinned = 18;
+        remark('chin');
+      }
+    } else picha.chin = false;
+    patience -= dt * (zone === 'head' ? 1.1 : 1.8);
+    if (patience < 0) {
+      patience = 16;
+      cross = 4;
+      picha.huff();
+      remark('enough');
+    }
+  };
+  let strokedAt = 0;
+  /** a tap that was not on her: the rug, or one of her belongings */
+  const visit = () => {
+    const prop = room.pick(ndc, cam);
+    const p = prop ? new THREE.Vector3(prop.x, 0, prop.z) : toys.floorAt(ndc, cam);
+    if (!p || (!prop && Math.hypot(p.x - RUG.x, p.z - RUG.z) > RUG.r)) return;
+    if (!prop) room.uniforms.uTap.value.set(p.x, p.z, 0, 1);
+    toys.quiet();
+    toys.onRug(p);
+    picha.goTo(p.x, p.z, 1, ['sit']);
+    if (prop) remark(prop.name);
+    else remark('go', walks++ ? 0.2 : 1);
+  };
   const point = (e: PointerEvent) => {
     const b = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2);
@@ -371,15 +409,21 @@ export async function createStage(o: StageOptions) {
       picha.endStroke();
       if (fingers.size > 1) {
         press = null;
+        toys.release(false);
         ctl.enableRotate = false;
         return;
       }
       point(e);
       // under the coat there is nothing to stroke: drags turn her, taps name a part
-      const on = feather.on || (picha.layer === 'coat' && picha.hit(ndc, cam) !== null);
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, on };
+      const zone = picha.layer === 'coat' ? picha.hit(ndc, cam) : null;
+      const toy = !feather.on && !toys.dotOn && picha.layer === 'coat' && toys.grab(ndc, cam, zone !== null);
+      const on = feather.on || toys.dotOn || toy || zone !== null;
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, on };
+      strokedAt = e.timeStamp;
+      belly = 0;
       ctl.enableRotate = !on;
       if (feather.on) feather.follow(ndc, cam, ctl.target);
+      if (toys.dotOn) toys.point(ndc, cam);
     },
     true,
   );
@@ -387,13 +431,22 @@ export async function createStage(o: StageOptions) {
     point(e);
     gaze.copy(ndc);
     if (feather.on) return feather.follow(ndc, cam, ctl.target);
-    if (press?.on && press.id === e.pointerId) picha.stroke(ndc, cam);
+    if (toys.dotOn) return toys.point(ndc, cam);
+    if (press?.id !== e.pointerId || !press.on) return;
+    if (toys.held) toys.drag(ndc, cam);
+    else handle(e);
   });
   const lift = (e: PointerEvent) => {
     if (!fingers.delete(e.pointerId)) return;
     if (press?.id === e.pointerId) {
       const still = Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8;
-      if (e.type === 'pointerup' && still && press.on && !feather.on) picha.tap(point(e), cam);
+      const tapped = e.type === 'pointerup' && still && e.timeStamp - press.t < 500;
+      if (toys.held) toys.release(tapped);
+      else if (tapped && picha.layer === 'coat' && !feather.on && !toys.dotOn) {
+        point(e);
+        if (press.on) picha.tap(ndc, cam);
+        else if (view !== 'paws') visit();
+      }
       if (e.type === 'pointerup' && still && picha.layer !== 'coat') {
         const b = canvas.getBoundingClientRect();
         o.onPart(picha.pickPart(renderer, cam, e.clientX - b.left, e.clientY - b.top, b.width, b.height));
@@ -401,6 +454,7 @@ export async function createStage(o: StageOptions) {
       press = null;
     }
     picha.endStroke();
+    picha.chin = false;
     if (!fingers.size) {
       touching = false;
       ctl.enableRotate = true;
@@ -424,6 +478,10 @@ export async function createStage(o: StageOptions) {
   const advance = (dt: number) => {
     clock += dt;
     feather.update(dt, clock);
+    toys.update(dt);
+    chinned = Math.max(0, chinned - dt);
+    patience = Math.min(16, patience + dt * 0.8);
+    cross = Math.max(0, cross - dt);
     const { x, z } = picha.root;
     const before = head.copy(picha.headPoint()).clone();
     picha.update(dt, cam.position, gaze);
@@ -438,7 +496,6 @@ export async function createStage(o: StageOptions) {
       fly?.to.add(step);
       fly?.at.add(step);
     }
-    floorU.uAt.value.set(picha.root.x, picha.root.z);
     if (fly) {
       const n = Math.max(1, Math.ceil(dt / 0.017));
       const h = dt / n;
@@ -453,9 +510,11 @@ export async function createStage(o: StageOptions) {
       if (cam.position.distanceTo(fly.to) < 0.004 && camV[0].length() < 0.01) fly = null;
     } else camV.forEach((v) => v.set(0, 0, 0));
     ctl.update(dt);
+    room.update(dt, cam.position);
   };
   const draw = () => {
-    floor.visible = cam.position.y > 0.05;
+    // under the floor there is no room, only the disc behind her paws
+    backU.uK.value = cam.position.y > 0.05 ? 0 : 1;
     picha.renderShadow(renderer);
     renderer.render(scene, cam);
   };
@@ -497,6 +556,7 @@ export async function createStage(o: StageOptions) {
     renderer.setAnimationLoop(document.hidden ? null : frame);
   };
   document.addEventListener('visibilitychange', run, { signal: off.signal });
+
   advance(0.001);
   draw();
   run();
@@ -504,7 +564,8 @@ export async function createStage(o: StageOptions) {
   return {
     picha,
     act(name: PichaAct) {
-      if (feather.on) feather.show(false);
+      putAway();
+      toys.quiet();
       // up close only the small things fit
       if (view === 'paws' || (view === 'face' && name !== 'yawn' && name !== 'groom')) look('full');
       asked = true;
@@ -512,13 +573,42 @@ export async function createStage(o: StageOptions) {
       asked = false;
     },
     look,
-    feather(on: boolean) {
-      if (on && view !== 'full') look('full');
-      feather.show(on);
+    /** Play. The feather and the red dot stay out until put away (on = false); the rest happen once. */
+    play(game: StageGame, on = true) {
+      if (view !== 'full') look('full');
+      putAway();
+      if (game === 'feather') {
+        toys.quiet();
+        feather.show(on);
+      } else if (game === 'laser') toys.dot(on);
+      else if (game === 'ball') toys.toss();
+      else if (game === 'treat') toys.treat(cam);
+      else {
+        // calling a cat: she hears you every time
+        toys.quiet();
+        const p = toys.onRug(cam.position.clone().setY(0), 3);
+        const near = Math.hypot(p.x - picha.root.x, p.z - picha.root.z) < 1.7;
+        const facing = Math.cos(Math.atan2(cam.position.x - picha.root.x, cam.position.z - picha.root.z) - picha.root.yaw);
+        if (near && facing > 0.5) {
+          picha.act(picha.pose === 'sit' ? 'yawn' : 'sit');
+          remark('here');
+        } else if (snubs < 1 && Math.random() < 0.35) {
+          snubs++;
+          if (picha.pose !== 'sleep') picha.act(Math.random() < 0.6 ? 'groom' : 'yawn');
+          remark('ignored');
+        } else {
+          snubs = 0;
+          picha.goTo(p.x, p.z, 1.2, ['sit']);
+          remark('coming');
+        }
+      }
     },
     /** Coat off, down to `name`. Resolves false if a later request overtook it. */
     async layer(name: PichaLayer, onProgress?: (share: number) => void) {
-      if (name !== 'coat' && feather.on) feather.show(false);
+      if (name !== 'coat') {
+        putAway();
+        toys.quiet();
+      }
       return picha.showLayer(name, { signal, onProgress });
     },
     clearPart: () => picha.clearPart(),
@@ -527,7 +617,7 @@ export async function createStage(o: StageOptions) {
       if (on) picha.purr.wakeUp();
     },
     /** for tests: run the clock by hand */
-    debug: { advance, draw, cam, ctl, pause: () => renderer.setAnimationLoop(null), level: () => level },
+    debug: { advance, draw, cam, ctl, toys, room, renderer, scene, pause: () => renderer.setAnimationLoop(null), level: () => level },
     dispose() {
       renderer.setAnimationLoop(null);
       off.abort();
@@ -536,10 +626,10 @@ export async function createStage(o: StageOptions) {
       feather.dispose();
       picha.dispose();
       env.dispose();
-      for (const m of [backdrop, floor]) {
-        m.geometry.dispose();
-        (m.material as THREE.Material).dispose();
-      }
+      toys.dispose();
+      room.dispose();
+      backG.dispose();
+      backdrop.material.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

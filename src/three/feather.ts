@@ -61,8 +61,7 @@ export function createFeather(picha: Picha) {
   const plane = new THREE.Plane();
   const inFront = () => new THREE.Vector3(...picha.toWorld([0.6, 1.6, 2.6]));
 
-  picha.onBat = () => {
-    if (!group.visible) return;
+  const bat = () => {
     const yaw = picha.root.yaw;
     const x = (Math.random() - 0.5) * 7;
     const z = 2 + Math.random() * 3;
@@ -73,6 +72,8 @@ export function createFeather(picha: Picha) {
 
   return {
     group,
+    /** she got a paw to it */
+    bat,
     get on() {
       return group.visible;
     },

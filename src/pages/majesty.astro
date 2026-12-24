@@ -10,7 +10,7 @@ import Layout from '../layouts/Layout.astro';
 import PageHeader from '../components/PageHeader.astro';
 import Footer from '../components/Footer.astro';
 import Button from '../components/ui/Button.astro';
-import { getMajestyCopy, type MajestyActId, type MajestyLayerId } from '../i18n/content';
+import { getMajestyCopy, type MajestyActId, type MajestyGameId, type MajestyLayerId } from '../i18n/content';
 import { currentMeasurements } from '../data/measurements';
 import { weightHistory } from '../data/weights';
 
@@ -19,6 +19,15 @@ const c = getMajestyCopy(locale);
 
 const acts: MajestyActId[] = [
   'sit', 'walk', 'play', 'lie', 'loaf', 'groom', 'yawn', 'stretch', 'knead', 'sleep', 'stand',
+];
+
+// What you can do with her. The feather and the red dot stay out until pressed again.
+const games: { id: MajestyGameId; icon: string; stays?: boolean }[] = [
+  { id: 'call', icon: 'ph:hand-waving' },
+  { id: 'treat', icon: 'ph:fish' },
+  { id: 'ball', icon: 'ph:yarn' },
+  { id: 'feather', icon: 'ph:feather', stays: true },
+  { id: 'laser', icon: 'ph:flashlight', stays: true },
 ];
 
 const layers: MajestyLayerId[] = ['bones', 'muscles', 'deep', 'organs', 'vessels', 'nerves'];
@@ -30,8 +39,8 @@ const size = {
 };
 
 const chip =
-  'min-h-11 shrink-0 rounded-full border border-blush-200/70 bg-paper-50/85 px-4 text-sm font-bold whitespace-nowrap text-ink-900 shadow-sm backdrop-blur-md transition-colors duration-200 hover:bg-blush-100 active:bg-blush-600 active:text-white aria-pressed:border-blush-600 aria-pressed:bg-blush-600 aria-pressed:text-white dark:border-plum-700 dark:bg-plum-900/85 dark:text-paper-100 dark:hover:bg-plum-800 dark:aria-pressed:bg-blush-600';
-const row = 'no-scrollbar flex gap-2 overflow-x-auto overscroll-x-contain px-4 md:flex-wrap md:justify-center';
+  'min-h-11 shrink-0 rounded-full border border-blush-200/70 bg-paper-50/85 px-4 text-sm md:px-3.5 font-bold whitespace-nowrap text-ink-900 shadow-sm backdrop-blur-md transition-colors duration-200 hover:bg-blush-100 active:bg-blush-600 active:text-white aria-pressed:border-blush-600 aria-pressed:bg-blush-600 aria-pressed:text-white dark:border-plum-700 dark:bg-plum-900/85 dark:text-paper-100 dark:hover:bg-plum-800 dark:aria-pressed:bg-blush-600';
+const row = 'no-scrollbar flex gap-2 overflow-x-auto overscroll-x-contain px-4 md:flex-wrap md:justify-center md:gap-1.5';
 const round =
   'flex h-12 w-12 items-center justify-center rounded-full border border-blush-200/70 bg-paper-50/85 text-blush-600 shadow-sm backdrop-blur-md transition-colors duration-200 hover:bg-blush-100 aria-pressed:border-blush-600 aria-pressed:bg-blush-600 aria-pressed:text-white dark:border-plum-700 dark:bg-plum-900/85 dark:text-blush-300 dark:hover:bg-plum-800 dark:aria-pressed:border-blush-600 dark:aria-pressed:bg-blush-600 dark:aria-pressed:text-white';
 ---
@@ -99,9 +108,6 @@ const round =
         class="invisible opacity-0 transition-opacity duration-500 group-data-[state=ready]:visible group-data-[state=ready]:opacity-100"
       >
         <div class="absolute end-3 top-4 flex flex-col gap-2.5 md:end-5 md:top-5">
-          <button type="button" class={round} aria-label={c.feather} title={c.feather} aria-pressed="false" data-majesty-feather>
-            <Icon name="ph:feather" class="h-6 w-6" aria-hidden="true" />
-          </button>
           <button type="button" class={round} aria-label={c.closeUp} title={c.closeUp} aria-pressed="false" data-majesty-view="face">
             <Icon name="ph:magnifying-glass-plus" class="h-6 w-6" aria-hidden="true" />
           </button>
@@ -137,6 +143,22 @@ const round =
               ))
             }
           </div>
+          <!-- playing with her; gives way to the layers while looking inside -->
+          <div class:list={['pointer-events-auto', row]} role="group" aria-label={c.gamesLabel} data-majesty-games>
+            {
+              games.map(({ id, icon, stays }) => (
+                <button
+                  type="button"
+                  class:list={[chip, 'flex items-center gap-1.5 ps-3']}
+                  data-majesty-game={id}
+                  aria-pressed={stays ? 'false' : undefined}
+                >
+                  <Icon name={icon} class="h-5 w-5 text-blush-600 dark:text-blush-300" aria-hidden="true" />
+                  {c.games[id]}
+                </button>
+              ))
+            }
+          </div>
           <div class:list={['pointer-events-auto', row]} role="group" aria-label={c.requestsLabel}>
             {
               acts.map((id) => (
@@ -163,6 +185,9 @@ const round =
     margin-bottom: calc(-0.5rem + env(safe-area-inset-bottom));
     min-height: 20rem;
   }
+  .majesty [data-majesty-game]:is(:active, [aria-pressed='true']) :global(svg) {
+    color: #fff;
+  }
   .majesty [hidden] {
     display: none;
   }
@@ -182,7 +207,7 @@ const round =
 
 <script>
   import { getMajestyCopy } from '../i18n/content';
-  import type { Stage, StageView } from '../three/stage';
+  import type { Stage, StageGame, StageView } from '../three/stage';
   import type { PichaAct, PichaLayer, PichaPart } from '../three/picha/picha';
 
   let leave: AbortController | null = null;
@@ -197,22 +222,25 @@ const round =
     const { signal } = visit;
     const bar = $('bar');
     const bubble = $('say');
-    const feather = $('feather');
     const sound = $('sound');
     let stage: Stage | null = null;
     let hush = 0;
 
-    const say = (text: string, hold = false) => {
+    const say = (text: string, hold = false, ms = 4200) => {
       bubble.textContent = text;
       bubble.dataset.on = '';
       clearTimeout(hush);
-      if (!hold) hush = window.setTimeout(() => delete bubble.dataset.on, 4200);
+      if (!hold) hush = window.setTimeout(() => delete bubble.dataset.on, ms);
     };
     const press = (b: HTMLElement, on: boolean) => b.setAttribute('aria-pressed', String(on));
     const pressed = (b: HTMLElement) => b.getAttribute('aria-pressed') === 'true';
     const views = root.querySelectorAll<HTMLElement>('[data-majesty-view]');
     const inside = $('inside');
     const layers = $('layers');
+    const games = $('games');
+    const stays = root.querySelectorAll<HTMLElement>('[data-majesty-game][aria-pressed]');
+    /** the toy that is out right now, if any */
+    const holding = (game?: string) => stays.forEach((b) => press(b, b.dataset.majestyGame === game));
     const layerChips = root.querySelectorAll<HTMLElement>('[data-majesty-layer]');
     const card = $('part');
     const showPart = (part: PichaPart | null) => {
@@ -230,9 +258,10 @@ const round =
       const on = name !== 'coat';
       press(inside, on);
       layers.hidden = !on;
+      games.hidden = on;
       layerChips.forEach((b) => press(b, b.dataset.majestyLayer === name));
       showPart(null);
-      if (on) press(feather, false);
+      if (on) holding();
       const wait = on ? window.setTimeout(() => say(c.insideLoading, true), 250) : 0;
       try {
         const shown = await stage?.layer(name, (p) => {
@@ -284,9 +313,18 @@ const round =
         made.sound(pressed(sound));
         press(inside, false);
         layers.hidden = true;
+        games.hidden = false;
+        holding();
         showPart(null);
         root.dataset.state = 'ready';
-        say(c.hint);
+        // the way it works is explained once; after that she assumes you know your place
+        let met = false;
+        try {
+          met = localStorage.getItem('picha-audience') !== null;
+          localStorage.setItem('picha-audience', '1');
+        } catch {}
+        if (met) say(c.welcomeBack);
+        else say(c.hint, false, 9000);
         if (import.meta.env.DEV || root.dataset.debug !== undefined) Object.assign(window, { majesty: made });
       } catch (err) {
         if (signal.aborted) return;
@@ -302,23 +340,22 @@ const round =
         if (!b) return;
         if (b.matches('[data-majesty-retry]')) return void receive();
         if (!stage) return;
-        const { majestyAct, majestyView, majestyLayer } = b.dataset;
+        const { majestyAct, majestyGame, majestyView, majestyLayer } = b.dataset;
         if (majestyAct) {
-          press(feather, false);
+          holding();
           stage.act(majestyAct as PichaAct);
+        } else if (majestyGame) {
+          const on = b.hasAttribute('aria-pressed') && !pressed(b);
+          holding(on ? majestyGame : undefined);
+          stage.play(majestyGame as StageGame, on);
+          if (on) say(majestyGame === 'laser' ? c.laserHint : c.featherHint);
         } else if (majestyView) {
+          holding();
           stage.look(pressed(b) ? 'full' : (majestyView as StageView));
         } else if (majestyLayer) {
           if (!pressed(b)) void undress(majestyLayer as PichaLayer);
         } else if (b === inside) {
           void undress(pressed(b) ? 'coat' : 'bones');
-        } else if (b === feather) {
-          const on = !pressed(b);
-          // she only plays with her coat on
-          if (on && pressed(inside)) void undress('coat');
-          press(b, on);
-          stage.feather(on);
-          if (on) say(c.featherHint);
         } else if (b === sound) {
           press(b, !pressed(b));
           stage.sound(pressed(b));

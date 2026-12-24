@@ -52,6 +52,17 @@ export interface Picha {
   tap(ndc: Vector2, camera: Camera): PichaZone | null;
   setToy(position: Vector3 | null): void;
   onBat: () => void;
+  // ---- for the playground around her ----
+  /** Walk to a spot on the floor, stop `near` short of it, then do `then` in order ('sniff' eats what is there). */
+  goTo(x: number, z: number, near?: number, then?: (PichaAct | 'sniff')[]): void;
+  /** Like setToy, for something on the floor: she walks after it when it gets away. */
+  setPrey(position: Vector3 | null): void;
+  /** The act she is in the middle of (acts, not poses) and how far along in seconds, or null. */
+  readonly doing: { name: string; t: number; of: number } | null;
+  /** The hand on her head is under the chin. */
+  chin: boolean;
+  /** She has had enough of being stroked: the tail lashes. */
+  huff(): void;
   setLight(key: [number, number, number], ambient: [number, number, number]): void;
   setBelow(below: boolean): void;
   setDensity(share: number): void;
@@ -83,7 +94,8 @@ export interface Picha {
   joint(name: string): Vector3;
   size: { B: number; L: number; H: number };
   purr: { on: boolean; wakeUp(): void };
-  life: { auto: boolean };
+  /** love: 0..1, how much she is enjoying your hand right now */
+  life: { auto: boolean; readonly love: number };
   dispose(): void;
 }
 
