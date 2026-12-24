@@ -349,14 +349,14 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   const coatT = (i, x, y, z) => {
     const w = regW(i),
       lgF =
-        mix(0.014, 0.055, ss(0.17, 0.36, y)) +
-        0.05 * ss(0.75, 1.25, y) * (1 - 0.7 * ss(0, -0.6, nor[i * 3 + 2])) +
+        mix(0.014, 0.068, ss(0.17, 0.42, y)) +
+        0.1 * ss(0.55, 1.15, y) * (1 - 0.7 * ss(0, -0.6, nor[i * 3 + 2])) +
         0.02 * ss(0.3, 0.8, Math.abs(nor[i * 3])) * ss(0.5, 1, y),
       lgH =
         mix(0.014, 0.07, ss(0.17, 0.42, y)) +
         0.03 * Math.exp(-(((y - 0.55) / 0.25) ** 2)) +
         (0.06 + 0.05 * ss(0.3, 0.8, Math.abs(nor[i * 3]))) * ss(0.6, 1.05, y) +
-        0.08 * ss(-0.1, -0.8, nor[i * 3 + 2]) * ss(0.6, 0.95, y),
+        0.1 * ss(-0.1, -0.8, nor[i * 3 + 2]) * ss(0.5, 0.85, y),
       neck = ss(0.45, 1.05, z) * ss(2.15, 2.6, y),
       n = [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]],
       chest = ss(0.5, 1.1, z) * ss(1.3, 1.8, y),
@@ -475,7 +475,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       vertexShader:
         (rig ? SKIN : '') +
         `attribute vec3 col,fuv;attribute vec2 occ;uniform float uCoat;varying vec3 N,C,W,Q,F;varying vec2 O;varying float B;
-  void main(){Q=position;F=fuv;B=0.;${rig ? 'B=bunch(position);mat4 M=skM();float ji;vec3 n=normalize(mat3(M)*normal),p=jawB((M*vec4(position,1.)).xyz+jig(position)+n*(bulge()+(occ.y-mix(.12,.04,smoothstep(2.55,2.85,position.y))*smoothstep(.07,.3,occ.y)-1.1*B*smoothstep(.1,.25,occ.y))*uCoat),ji);B-=.36*sitK()*smoothstep(.65,.35,length(position.yz-vec2(1.2,-2.)));' : 'vec3 p=position,n=normal;'}
+  void main(){Q=position;F=fuv;B=0.;${rig ? 'B=bunch(position);mat4 M=skM();float ji;vec3 n=normalize(mat3(M)*normal),p=jawB((M*vec4(position,1.)).xyz+jig(position)+n*(bulge()+(occ.y-mix(.12,.04,smoothstep(2.55,2.85,position.y))*smoothstep(.07,.3,occ.y)-.013*smoothstep(.16,.32,position.y)*smoothstep(1.05,.75,position.y)-1.1*B*smoothstep(.1,.25,occ.y))*uCoat),ji);B-=.36*sitK()*smoothstep(.65,.35,length(position.yz-vec2(1.2,-2.)))+.13*sitK()*smoothstep(.26,.1,length(position.yz-vec2(1.27,-1.48)));p+=n*.12*sitK()*smoothstep(.26,.1,length(position.yz-vec2(1.27,-1.48)))*uCoat;' : 'vec3 p=position,n=normal;'}
   N=mat3(modelMatrix)*n;C=col;O=occ;vec4 w=modelMatrix*vec4(p,1.);${rig ? 'w.y=max(w.y,.012);' : ''}W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: depth
         ? 'void main(){gl_FragColor=vec4(1.);}'
@@ -484,7 +484,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           `uniform float uSkin;uniform sampler2D uFace;varying vec3 N,C,W,Q,F;varying vec2 O;varying float B;
   float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
   void main(){if(uSkin<.5&&O.y<mix(-.03,.075,step(2.98,Q.y)*step(Q.z,1.4)))discard;vec3 v=normalize(cameraPosition-W),n=normalize(N);float iv=uSkin<.5&&gl_FrontFacing&&Q.z<-.9&&Q.y<1.7?smoothstep(0.,-.2,dot(n,v)):0.;if(iv>0.||uSkin<.5&&!gl_FrontFacing&&Q.z<-.9&&Q.y<1.7)discard;if((!gl_FrontFacing||iv>0.)&&(uSkin>.5||Q.y<1.7))n=-n;vec4 ft=texture2D(uFace,F.xy);float fk=uSkin<.5?0.:F.z*smoothstep(.55,.95,ft.a)*.25;vec3 C2=C*.86;
-  if(uSkin<.5)C2=vec3(.865,.858,.849)*(1.-1.7*B)*(.96+.05*n3(Q*9.)+.05*(n3(Q*vec3(60.,14.,60.))-.5))*(1.-iv*(.12+.22*n3(Q*vec3(50.,9.,50.))));if(uSkin>.5){float big=n3(Q*3.5),mid=n3(Q*14.),fine=n3(Q*90.);C2=mix(vec3(.90,.70,.65),vec3(.96,.80,.75),big*.6+mid*.4);float vn=abs(n3(Q*6.+n3(Q*11.)*1.4)-.5);C2=mix(C2,vec3(.72,.58,.68),smoothstep(.022,.0,vn)*.28);float pore=smoothstep(.80,.95,n3(Q*150.));C2*=1.-.10*pore;C2*=.94+.1*fine;C2=mix(C2,C,smoothstep(.2,.6,C.r-C.g)*.8);float fold=sin(Q.z*70.+n3(Q*8.)*9.)*smoothstep(.55,.8,n3(Q*2.4+3.));vec3 b=vec3(dFdx(fold),dFdy(fold),0.);n=normalize(n+(fine-.5)*.10+fold*.05*vec3(0.,.3,1.));C2+=pow(max(0.,dot(n,normalize(uKey+v))),18.)*.10;}
+  if(uSkin<.5)C2=vec3(.865,.858,.849)*(1.-.14*smoothstep(1.4,1.05,Q.y))*(1.-1.7*B)*(.96+.05*n3(Q*9.)+.05*(n3(Q*vec3(60.,14.,60.))-.5))*(1.-iv*(.12+.22*n3(Q*vec3(50.,9.,50.))));if(uSkin>.5){float big=n3(Q*3.5),mid=n3(Q*14.),fine=n3(Q*90.);C2=mix(vec3(.90,.70,.65),vec3(.96,.80,.75),big*.6+mid*.4);float vn=abs(n3(Q*6.+n3(Q*11.)*1.4)-.5);C2=mix(C2,vec3(.72,.58,.68),smoothstep(.022,.0,vn)*.28);float pore=smoothstep(.80,.95,n3(Q*150.));C2*=1.-.10*pore;C2*=.94+.1*fine;C2=mix(C2,C,smoothstep(.2,.6,C.r-C.g)*.8);float fold=sin(Q.z*70.+n3(Q*8.)*9.)*smoothstep(.55,.8,n3(Q*2.4+3.));vec3 b=vec3(dFdx(fold),dFdy(fold),0.);n=normalize(n+(fine-.5)*.10+fold*.05*vec3(0.,.3,1.));C2+=pow(max(0.,dot(n,normalize(uKey+v))),18.)*.10;}
   C2=mix(C2,ft.rgb*1.04,fk);if(uSkin<.5)n=normalize(n+.11*uKey);gl_FragColor=vec4(light(C2,n,v,uSkin<.5?mix(.55,1.,O.x*groundAO(W,n)):mix(O.x,1.,fk*.7)*groundAO(W,n),mix(uSkin<.5?mix(.9,1.,shade(W+n*.17,.01,.11)):shade(W+n*.05,.004,.012),1.,fk*.35)),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -1378,6 +1378,12 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
        : ''
    }
    if(tl_>.5)b+=a*max(0.,.75*length(b)-dot(a,b));
+   ${
+     this.rig && !ph
+       ? `// folded, the back of her shin lies hidden against the thigh, so its feathers must not stick out through it
+   if(root.z<-.9&&root.y>.5&&root.y<1.6&&nrm.z<.03){int f_=root.x>0.?${ID.femL}:${ID.femR};float sw_=0.,c_=0.;for(int k=0;k<4;k++){int q=int(si[k]+.5)-f_;if(q==1||q==2)sw_+=sw[k];}for(int k=0;k<3;k++)c_+=texelFetch(uBT,ivec2(f_*3+3+k,0),0).y*texelFetch(uBT,ivec2(f_*3+k,0),0).z;L*=1.-smoothstep(.45,.85,c_)*smoothstep(.15,.4,sw_)*smoothstep(.03,-.1,nrm.z);n=normalize(n+vec3(0.,.8,0.)*sitK()*smoothstep(.45,.2,length(root.yz-vec2(1.24,-1.5))));}`
+       : ''
+   }
    if(uUn<.5&&p.y<L*2.){float h=max(0.,p.y-.012)/max(L,1e-3),k;vec2 f=normalize(a.xz+n.xz*.6+vec2(1e-4));k=max(0.,-1.6*h-a.y);a.y+=k;a.xz+=f*k*mix(.45,.2,tl_);h=k;k=max(0.,-a.y-b.y-2.*max(0.,p.y-.012)/max(L,1e-3));b.y+=k;b.xz+=f*k*mix(.3,.1,tl_);L*=1.-mix(.3,.5,tl_)*min(1.,h+k*.6);} // a hair that would run into the floor bends early and comes to rest on it
   p+=L*(a*(t-.5*t*t)+b*.5*t*t);vec3 tg=normalize(mix(a,b,t));${ph ? '' : '{float ph_=sin(root.x*7.3+root.z*5.1)*2.+root.y*6.1+fract(par.y*7919.)*.9,am=smoothstep(.08,.30,L)*mix(.085,.06,tl_),om=mix(5.,7.5,fract(par.y*331.))*mix(1.,.5,tl_);vec3 sd_=normalize(cross(tg,n)+vec3(1e-4));p+=sd_*L*am*t*sin(ph_+om*t);tg=normalize(tg+sd_*am*(sin(ph_+om*t)+om*t*cos(ph_+om*t)));}'}{float fl=.008+.02*fract(par.y*9000.);if(uUn<.5&&p.y<fl)p.y=fl;}
    vec3 v=normalize(cameraPosition-p);float dist=length(cameraPosition-p);float wd=max(par.y*uFat,dist*${this.fine ? '.00105' : '.0007*min(1.,uFat*.55)'})*(1.-t*t*${this.fine ? '.4' : '.86'})*step(1e-5,L)${this.rig && !ph ? '*(1.+.6*fa)*(t<.01?mix(1.,.2,sd0):1.);p-=n*.04*sd0*step(t,.01)' : ''};
@@ -1606,11 +1612,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       const lf =
           mix(0.105, 0.155, ss(0.35, 1.2, y)) *
           mix(0.62, 1, ss(0.12, 0.36, y)) *
-          (1 + 0.9 * Math.max(0, -n[2]) * ss(0.35, 0.75, y) - 0.25 * ss(0, 0.6, n[2])),
+          (1 + 0.5 * Math.max(0, -n[2]) * ss(0.35, 0.75, y) - 0.25 * ss(0, 0.6, n[2])),
         lb =
           mix(0.105, 0.175, ss(0.45, 1.1, y)) *
           mix(0.62, 1, ss(0.12, 0.36, y)) *
-          (1 + 1.5 * Math.max(0, -n[2]) * ss(0.5, 0.95, y) - 0.25 * ss(0, 0.6, n[2])),
+          (1 + 1.9 * Math.max(0, -n[2]) * ss(0.4, 0.75, y) - 0.25 * ss(0, 0.6, n[2])),
         lq =
           mix(0.42, 0.9, ss(0.05, 0.6, ts)) *
           mix(1, 0.74, ss(0.7, 0.95, ts)) *
@@ -1647,10 +1653,9 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       );
       const k = dot(f, n);
       f = norm(f.map((q, i) => q - k * n[i]));
-      // short ruffles run across the legs
-      const rf = (w[2] + w[3]) * ss(0.22, 0.4, y) * ss(1.3, 0.9, y),
-        rs = lowNoise(x * 1.6, y, z * 1.6, 15)[0] / 2;
-      len *= 1 + rf * (0.12 + 0.25 * rs);
+      // above the paws her legs are ruffled: small soft clumps that lie over each other
+      const leg = (w[2] + w[3]) * ss(0.24, 0.42, y);
+      len *= 1 + 0.12 * leg;
       // four toes: the hair parts between them, and little tufts stick out at the front
       let sole = 0;
       if (y < 0.075 && n[1] < -0.35 && w[2] + w[3] > 0.5) {
@@ -1671,22 +1676,30 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         if (e < 0.84) continue;
         sole = 1;
         const m = Math.exp(-((q * q) / 0.008 + (r - 0.085) ** 2 / 0.0028));
-        len = mix(0.05, 0.12, m);
+        len = mix(0.05, 0.12, m) * mix(1, 0.4, ss(0.1, 0.19, r));
         f = [(R() - 0.5) * mix(0.7, 1.1, m) + q * 2, -0.1, mix(0.45, 0.8, m)];
         sole = 1 + m;
       }
       let cleft = 0,
-        tuft = 0;
+        tuft = 0,
+        toe = 0,
+        toeF = 0;
       if (!sole && y < 0.26 && w[2] + w[3] > 0.5) {
         const fr = zo > 0,
           cx = fr ? 0.33 : 0.36,
           cz = fr ? 1.02 : -1.09,
           q = X - cx,
-          f0 = ss(cz + 0.09, cz + 0.16, zo) * ss(0.02, 0.05, y) * ss(0.19, 0.12, y);
-        for (const c of [-0.074, 0.001, 0.076])
-          cleft = Math.max(cleft, Math.exp(-(((q - c) / 0.014) ** 2)) * f0 * (c === 0.001 ? 1.5 : 0.7));
+          f0 = ss(cz + 0.05, cz + 0.14, zo) * ss(0.02, 0.05, y) * ss(0.22, 0.17, y);
+        toeF = f0;
+        for (const c of [-0.08, 0.002, 0.084]) {
+          const e = (q - c) / 0.026,
+            k = Math.exp(-e * e) * f0 * (c === 0.002 ? 1.15 : 0.6);
+          cleft = Math.max(cleft, k);
+          // every toe is round: its flanks turn toward the parting
+          toe -= 0.55 * e * k * Math.sign(x);
+        }
         tuft = ss(cz + 0.13, cz + 0.2, zo) * ss(0.1, 0.05, y);
-        len *= (1 - 0.3 * cleft) * mix(1, 0.65, f0) * mix(0.5 + 0.35 * tuft, 1, ss(0.04, 0.11, y));
+        len *= (1 - 0.3 * cleft) * mix(1, 0.85, f0) * mix(0.5 - 0.2 * tuft, 1, ss(0.04, 0.11, y));
       }
       const L = clamp(len / 0.3),
         nz = lowNoise(x, y, z, 8),
@@ -1707,10 +1720,13 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           ss(0.35, 0.8, z) *
           ss(1.25, 1.6, y) *
           (1 - 0.75 * Math.max(ss(0.1, -0.4, n[2]), ss(0.3, 0.7, n[1]))),
-        CL = 0.17,
-        Lk = ss(0.17, 0.27, len) * (1 - w[4]) * ss(0.5, 1, w[1] + w[0] + w[3] * ss(0.6, 0.85, y)),
+        CL = mix(0.17, 0.115, leg * ss(1.2, 0.8, y)),
+        Lk = Math.max(
+          ss(0.17, 0.27, len) * (1 - w[4]) * ss(0.5, 1, w[1] + w[0] + w[3] * ss(0.6, 0.85, y)),
+          mix(0.9, 0.55, w[2]) * leg * ss(0.05, 0.09, len),
+        ),
         wl = mix(1, mix(0.45, 1.1, Math.max(vee, ss(0.1, 1.4, lowNoise(x, y, z, 2.3)[0]))), w[1]),
-        K4 = Lk > 0 ? inLock(x, y, z, n, f, CL, 2.1) : NOLOCK,
+        K4 = Lk > 0 ? inLock(x, y, z, n, f, CL, 2.1 + 0.8 * leg) : NOLOCK,
         sv = K4.sv,
         // a few long clumps run from shoulder to hip, and from her breast down between the front legs
         bc = w[1] * ss(0.85, 1.05, z) * ss(2.0, 1.8, y) * ss(0.1, 0.5, n[2]),
@@ -1728,14 +1744,14 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         bd_ = Math.cos(bp) * ba,
         be = bc > 0 ? [1, 0, 0] : [0, 0.78, -0.62];
       // hairs of one lock end together: those that start further back are longer and lie on top
-      len = mix(len, clamp(len * (0.8 + 0.4 * K4.h3) + K4.a, len * 0.5, len * 1.55), 0.8 * Lk);
+      len = mix(
+        len,
+        clamp(len * (0.8 + 0.4 * K4.h3) + K4.a, len * 0.5, len * 1.55),
+        0.8 * Lk * (1 - 0.8 * leg),
+      );
       for (let q = 0; q < 3; q++) rl[q] += sv[q] * (K4.h - 0.5) * (1.1 - 0.4 * fluff) * Lk * wl;
       const paw_ = (w[2] + w[3]) * ss(0.5, 0.25, y),
-        // the fronts and sides of her legs are short and smooth too: only the backs carry feathers
-        pel = Math.max(
-          paw_,
-          (0.35 + 0.3 * ss(-0.55, -0.1, n[2])) * (w[2] * ss(1.35, 1.0, y) + w[3] * ss(0.95, 0.65, y)),
-        ),
+        pel = Math.max(paw_, 0.2 * leg),
         j = (0.07 + 0.07 * L) * (1 - 0.75 * paw_) * (1 - 0.5 * bc);
       // a paw is one smooth pelt, not locks
       for (let q = 0; q < 3; q++) {
@@ -1762,7 +1778,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           ss(0.95, 1.1, y) *
           ss(1.65, 1.4, y) *
           ss(0.1, -0.4, n[2]) -
-        0.32 * paw_ +
+        0.14 * paw_ +
         0.05 * col_;
       const ctop = w[1] * ss(2.28, 2.5, y) * ss(0.45, 0.8, z) * ss(-0.35, 0.1, n[2]),
         nape = clamp(
@@ -1839,18 +1855,21 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       }
       const wid =
           mix(0.0052, 0.0092, L) *
-          (1 + 0.7 * paw_) *
+          (1 + paw_ * mix(0.7, 0.8 * cleft - 0.35, toeF)) *
           clamp(Math.sqrt(216000 / COUNT), 1, 1.4) *
           (0.7 + 0.6 * R()) *
           (stray ? 0.38 : 1) *
           (1 - 0.45 * Math.max(chest, thr)) *
           (1 - 0.5 * w[4]) *
           (1 + 0.25 * Lk),
-        br = (0.875 + R() * 0.022) * (1 + 0.02 * paw_);
+        br = (0.875 + R() * 0.022) * (1 + 0.05 * paw_ * (gh + R() - 1.2));
       const pk = 0,
         lo2 =
           mix(1, mix(0.86, 0.96, w[1]), clamp(Math.sqrt(bd) / cs / 0.75) * lk * (1 - 0.9 * pel)) *
-          (1 - 0.27 * cleft) *
+          (1 - 0.2 * Math.min(1, cleft)) *
+          // under her body, and between the legs, less light gets in
+          (1 - (w[2] + w[3]) * (0.08 + 0.08 * ss(0.3, -0.6, n0[0] * Math.sign(x)))) *
+          (1 - (0.1 + 0.1 * w[3]) * leg * Lk * ss(0.3, 0.95, Math.sqrt(K4.b) / CL)) *
           (1 - Lk * (0.02 + 0.06 * fluff) * wl * ss(0.35, 0.95, Math.sqrt(K4.b) / CL)) *
           (1 + 0.05 * fluff * Lk * (((K4.h * 53.1) % 1) - 0.5));
 
@@ -1880,9 +1899,13 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         const k = 0.5 * w[1] * ss(0.5, 0.95, z) * ss(1.2, 1.6, y) * ss(0.2, 0.75, n[2]),
           q = norm([x, 0.12, z - 0.45]);
         if (k > 0) norm(n.map((v, i) => mix(v, q[i], k))).forEach((v, i) => (n[i] = v));
-        const ct = g3(occ, 2, 1);
+        const ct = g3(occ, 2, 1) - 0.012 * cleft + 0.006 * paw_;
+        n[0] += toe;
+        // short dense fur on the paws catches the light tuft by tuft
+        for (let q = 0; q < 3; q++) n[q] += rl[q] * 0.45 * paw_ * (sole ? 0 : 1 - 0.8 * toeF);
         // every lock is a soft roll of its own
-        const r1 = (-0.9 * K4.s * Lk * w[1] * mix(0.5, 1, wl) * (1 - 0.6 * Math.max(bc, jw))) / CL;
+        const r1 =
+          (-0.9 * K4.s * Lk * (w[1] + 0.8 * leg) * mix(0.5, 1, wl) * (1 - 0.6 * Math.max(bc, jw))) / CL;
         for (let q = 0; q < 3; q++) n[q] += sv[q] * r1;
         norm(n).forEach((v, q) => {
           n[q] = v * (1 + ct);
@@ -1898,7 +1921,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         len,
         wid,
         g3(occ, 2, 0),
-        1 - Lk * (0.04 + 0.16 * fluff) * K4.pt * wl,
+        1 - Lk * (0.04 + 0.16 * fluff + 0.07 * leg) * K4.pt * wl - 0.05 * paw_ + 0.11 * toeF * (1 - cleft),
         { si, sw, mu, i: vi },
         [br * lo2, br * lo2 * 0.992, br * lo2 * 0.982].map((v, k) => mix(v, fc[k] * (1.1 + 0.16 * R()), fw)),
       );

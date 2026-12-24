@@ -102,12 +102,12 @@ export const TE = [0, 2.18 - 0.05 * TN, -1.55 - XT - TL * TN];
 const toes = (X, y, z, cx, cz) => {
   let d = 9;
   for (const [ox, oz] of [
-    [-0.109, 0.09],
-    [-0.039, 0.155],
-    [0.041, 0.155],
-    [0.112, 0.085],
+    [-0.118, 0.083],
+    [-0.042, 0.155],
+    [0.046, 0.155],
+    [0.122, 0.078],
   ])
-    d = smin(d, ell(X, y, z, cx + ox, 0.09, cz + oz, 0.05, 0.08, 0.1), 0.022);
+    d = smin(d, ell(X, y, z, cx + ox, 0.085, cz + oz, 0.056, 0.092, 0.105), 0.018);
   return d;
 };
 const PART = {
@@ -151,12 +151,25 @@ const PART = {
   rad: (X, y, z) =>
     smin(
       cone(X, y, z, 0.36, 1.2, 0.78, 0.142, 0.34, 0.8, 0.81, 0.114),
-      cone(X, y, z, 0.34, 0.8, 0.81, 0.114, 0.33, 0.45, 0.84, 0.1),
+      cone(X, y, z, 0.34, 0.8, 0.81, 0.116, 0.33, 0.45, 0.84, 0.108),
       0.1,
     ),
-  carp: (X, y, z) => cone(X, y, z, 0.33, 0.42, 0.84, 0.112, 0.33, 0.17, 0.92, 0.118),
+  carp: (X, y, z) => cone(X, y, z, 0.33, 0.42, 0.84, 0.12, 0.33, 0.18, 0.92, 0.132),
   fpaw: (X, y, z) =>
-    smin(ell(X, y, z, 0.33, 0.138, 1.0, 0.155, 0.118, 0.19), toes(X, y, z, 0.33, 1.02), 0.07),
+    // a broad mitten that stands flat: the sole is cut level, heel and all
+    smax(
+      smin(
+        smin(
+          ell(X, y, z, 0.33, 0.115, 0.985, 0.172, 0.13, 0.195),
+          ell(X, y, z, 0.33, 0.12, 0.88, 0.138, 0.125, 0.128),
+          0.08,
+        ),
+        toes(X, y, z, 0.33, 1.02),
+        0.05,
+      ),
+      0.014 - y,
+      0.04,
+    ),
   fem: (X, y, z) =>
     smin(
       cone(X, y, z, 0.27, 1.86, -1.08, 0.38, 0.345, 1.36, -0.88, 0.21),
@@ -164,9 +177,21 @@ const PART = {
       0.2,
     ),
   tib: (X, y, z) => cone(X, y, z, 0.35, 1.26, -0.89, 0.185, 0.355, 0.66, -1.35, 0.138),
-  hock: (X, y, z) => cone(X, y, z, 0.36, 0.62, -1.37, 0.122, 0.36, 0.18, -1.22, 0.115),
+  hock: (X, y, z) => cone(X, y, z, 0.36, 0.62, -1.37, 0.128, 0.36, 0.18, -1.22, 0.128),
   hpaw: (X, y, z) =>
-    smin(ell(X, y, z, 0.36, 0.134, -1.12, 0.15, 0.116, 0.2), toes(X, y, z, 0.36, -1.09), 0.07),
+    smax(
+      smin(
+        smin(
+          ell(X, y, z, 0.36, 0.115, -1.135, 0.166, 0.13, 0.21),
+          ell(X, y, z, 0.36, 0.12, -1.25, 0.134, 0.125, 0.12),
+          0.08,
+        ),
+        toes(X, y, z, 0.36, -1.09),
+        0.05,
+      ),
+      0.014 - y,
+      0.04,
+    ),
 };
 export function dPart(i, x, y, z) {
   const n = BONES[i].n;
@@ -207,13 +232,13 @@ export function sdf(x, y, z) {
     let l = smin(PART.scap(X, y, z), PART.hum(X, y, z), 0.15);
     l = smin(l, PART.rad(X, y, z), 0.1);
     l = smin(l, PART.carp(X, y, z), 0.05);
-    l = smin(l, PART.fpaw(X, y, z), 0.08);
+    l = smax(smin(l, PART.fpaw(X, y, z), 0.08), 0.014 - y, 0.03);
     d = smin(d, l, mix(0.16, 0.45, clamp((y - 1.05) / 0.6)));
   }
   if (z < 0.15) {
     let l = smin(PART.fem(X, y, z), PART.tib(X, y, z), 0.34);
     l = smin(l, PART.hock(X, y, z), 0.2);
-    l = smin(l, PART.hpaw(X, y, z), 0.08);
+    l = smax(smin(l, PART.hpaw(X, y, z), 0.08), 0.014 - y, 0.03);
     d = smin(d, l, y > 1.4 ? mix(0.18, 0.32, Math.min(1, (y - 1.4) / 0.4)) : 0.18);
   }
   if (z < -1) {
