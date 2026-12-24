@@ -573,12 +573,12 @@ export async function createStage(o: StageOptions) {
   let trial = 0;
   const judge = (ms: number) => {
     sum += ms;
-    if (++count < 45 && (sum < 1500 || count < 12)) return;
+    if (++count < 45 && (sum < 900 || count < 8)) return;
     const mean = sum / count;
     const before = level;
     if (mean > Math.max(30, gap * 1.35) && level < LEVELS.length - 1) {
       if (trial > 0) wait = Math.min(300, wait * 2);
-      level = Math.min(LEVELS.length - 1, level + (mean > 60 ? 2 : 1));
+      level = Math.min(LEVELS.length - 1, level + (mean > 90 ? 5 : mean > 45 ? 2 : 1));
       good = trial = 0;
     } else if (gap < 20) {
       // only a full-rate stretch says anything about what the device could do
@@ -615,12 +615,14 @@ export async function createStage(o: StageOptions) {
       fur = fur > want ? Math.max(want, fur - step) : Math.min(want, fur + step);
       picha.setDensity(fur);
     }
-    const m = Math.min(ms, 50);
-    smooth += (m - smooth) * 0.12;
+    // a slow device gets fewer pictures, never a slower cat: time that was missed is caught up in small steps
+    const m = Math.min(ms, 250);
+    smooth += (m - smooth) * (m > 60 ? 0.3 : 0.12);
     debt = Math.max(-40, Math.min(40, debt + m - smooth));
-    const u = Math.max(4, Math.min(50, smooth + debt * 0.08));
+    const u = Math.max(4, Math.min(250, smooth + debt * 0.08));
     debt -= u - smooth;
-    advance(u / 1000);
+    const steps = Math.ceil(u / 34);
+    for (let i = 0; i < steps; i++) advance(u / steps / 1000);
     settle(u / 1000);
     draw();
   };
