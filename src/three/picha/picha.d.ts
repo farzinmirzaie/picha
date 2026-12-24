@@ -1,6 +1,8 @@
 import type { Camera, Group, IUniform, Mesh, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 
 export type PichaPose = 'stand' | 'walk' | 'sit' | 'lie' | 'loaf' | 'sleep' | 'knead' | 'stretch' | 'crouch';
+/** furniture she knows how to use */
+export type PichaPlace = 'throne' | 'post';
 /** Anything she can be asked to do. She may take the scenic route. */
 export type PichaAct = PichaPose | 'groom' | 'yawn' | 'play';
 /** 'coat' is her as she is; the rest download the first time they are shown */
@@ -33,7 +35,7 @@ export interface PichaOptions {
   measurements?: PichaMeasurements;
   onStage?: (step: 'coat' | 'face' | 'ready') => void;
   /** she reacted to being touched; the page decides on the words */
-  onSay?: (about: PichaZone | 'purr') => void;
+  onSay?: (about: PichaZone | 'purr' | 'throned' | 'scratched') => void;
   onPose?: (pose: PichaPose) => void;
 }
 
@@ -57,6 +59,25 @@ export interface Picha {
   goTo(x: number, z: number, near?: number, then?: (PichaAct | 'sniff')[]): void;
   /** Like setToy, for something on the floor: she walks after it when it gets away. */
   setPrey(position: Vector3 | null): void;
+  // ---- her furniture ----
+  /** The height of whatever is underfoot at (x, z) for a paw at height y, in world units. Paws, fur and shadows go by it. Default: 0 everywhere. */
+  set ground(height: (x: number, z: number, y?: number) => number);
+  /**
+   * Where her furniture stands. `yaw` is the direction from the thing to where she stands to use it.
+   * front: how far the throne's cushion reaches that way; r: the radius of the post.
+   */
+  settle(places: {
+    throne: { x: number; z: number; yaw: number; front: number };
+    post: { x: number; z: number; yaw: number; r: number };
+  }): void;
+  /** Off to use it: up onto the throne, or a proper scratch. False if there is none. Any later request gets her down first. */
+  visit(name: PichaPlace): boolean;
+  /** What she is sitting on, or null for the floor. */
+  readonly perch: 'throne' | null;
+  /** What she is on her way to, on, or using. */
+  readonly bound: PichaPlace | null;
+  /** How far she pulls the post over (world x, z per height squared). */
+  readonly lean: { x: number; z: number };
   /** The act she is in the middle of (acts, not poses) and how far along in seconds, or null. */
   readonly doing: { name: string; t: number; of: number } | null;
   /** The hand on her head is under the chin. */
@@ -87,7 +108,7 @@ export interface Picha {
   ): PichaPart | null;
   clearPart(): void;
   random(): number;
-  readonly pose: PichaPose | 'leap' | 'land';
+  readonly pose: PichaPose | 'leap' | 'land' | 'scratch';
   readonly root: { x: number; y: number; z: number; yaw: number };
   headPoint(): Vector3;
   toWorld(local: [number, number, number]): [number, number, number];

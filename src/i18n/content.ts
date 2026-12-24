@@ -416,7 +416,7 @@ export const getToolsCopy = (locale?: string): ToolsCopy => toolsCopy[locale ?? 
 export type MajestyActId =
   | 'sit' | 'walk' | 'play' | 'lie' | 'loaf' | 'groom' | 'yawn' | 'stretch' | 'knead' | 'sleep' | 'stand';
 /** things to do with her: StageGame in src/three/stage.ts */
-export type MajestyGameId = 'call' | 'treat' | 'ball' | 'feather' | 'laser';
+export type MajestyGameId = 'call' | 'treat' | 'ball' | 'feather' | 'laser' | 'throne' | 'post';
 export type MajestyLayerId = 'muscles' | 'deep' | 'bones' | 'organs' | 'vessels' | 'nerves';
 
 export interface MajestyCopy {
@@ -456,7 +456,7 @@ export interface MajestyCopy {
   says: Record<
     | 'purr' | 'head' | 'back' | 'hips' | 'belly' | 'paw' | 'tail' | 'chin' | 'enough'
     | 'go' | 'coming' | 'ignored' | 'here' | 'treat' | 'bored'
-    | 'throne' | 'post' | 'box' | 'basket' | 'bowls',
+    | 'throne' | 'post' | 'box' | 'basket' | 'bowls' | 'throned' | 'scratched',
     string[]
   >;
 }
@@ -487,7 +487,7 @@ const majestyCopy: Record<string, MajestyCopy> = {
       yawn: 'Yawn', stretch: 'Stretch', knead: 'Knead', sleep: 'Nap', stand: 'Stand',
     },
     gamesLabel: 'Ways to amuse her',
-    games: { call: 'Call her', treat: 'Treat', ball: 'Yarn', feather: 'Feather', laser: 'Red dot' },
+    games: { call: 'Call her', treat: 'Treat', ball: 'Yarn', feather: 'Feather', laser: 'Red dot', throne: 'Throne', post: 'Scratch' },
     featherHint: 'Move the feather. She is considering it.',
     laserHint: 'Drag the red dot across the floor. She has jurisdiction over it.',
     closeUp: 'Close-up',
@@ -524,6 +524,8 @@ const majestyCopy: Record<string, MajestyCopy> = {
       box: ['It came with something in it. The box is better.', 'Prime real estate. One room, open roof.'],
       basket: ['The royal wool reserve.', 'Yarn, awaiting trial.'],
       bowls: ['The bowl is half empty. This is an emergency.', 'Dinner is late. It is always late.'],
+      throned: ['She is seated. Court is in session.', 'Seated. You may stand.'],
+      scratched: ['Post inspected. It will need replacing soon.', 'Nails done. The staff may sweep up.'],
     },
   },
   ms: {
@@ -551,7 +553,7 @@ const majestyCopy: Record<string, MajestyCopy> = {
       yawn: 'Menguap', stretch: 'Menggeliat', knead: 'Menguli', sleep: 'Tidur sekejap', stand: 'Berdiri',
     },
     gamesLabel: 'Cara menghiburkan dia',
-    games: { call: 'Panggil dia', treat: 'Snek', ball: 'Bola benang', feather: 'Bulu mainan', laser: 'Titik merah' },
+    games: { call: 'Panggil dia', treat: 'Snek', ball: 'Bola benang', feather: 'Bulu mainan', laser: 'Titik merah', throne: 'Takhta', post: 'Mencakar' },
     featherHint: 'Gerakkan bulu itu. Dia sedang mempertimbangkannya.',
     laserHint: 'Seret titik merah di atas lantai. Itu dalam bidang kuasanya.',
     closeUp: 'Dari dekat',
@@ -588,6 +590,8 @@ const majestyCopy: Record<string, MajestyCopy> = {
       box: ['Tadi ada barang di dalamnya. Kotaknya lebih bagus.', 'Hartanah utama. Satu bilik, bumbung terbuka.'],
       basket: ['Simpanan benang diraja.', 'Benang, menunggu perbicaraan.'],
       bowls: ['Mangkuk separuh kosong. Ini kecemasan.', 'Makan malam lambat. Memang selalu lambat.'],
+      throned: ['Dia sudah bersemayam. Mahkamah bersidang.', 'Dia sudah duduk. Anda boleh terus berdiri.'],
+      scratched: ['Tiang sudah diperiksa. Tidak lama lagi perlu diganti.', 'Manikur selesai. Kakitangan boleh menyapu sekarang.'],
     },
   },
   zh: {
@@ -613,7 +617,7 @@ const majestyCopy: Record<string, MajestyCopy> = {
       yawn: '打哈欠', stretch: '伸懒腰', knead: '踩奶', sleep: '打盹', stand: '站起来',
     },
     gamesLabel: '逗她开心的办法',
-    games: { call: '叫她', treat: '零食', ball: '毛线球', feather: '羽毛', laser: '红点' },
+    games: { call: '叫她', treat: '零食', ball: '毛线球', feather: '羽毛', laser: '红点', throne: '御座', post: '磨爪子' },
     featherHint: '动一动羽毛。她正在考虑。',
     laserHint: '在地板上拖动红点。那归她管辖。',
     closeUp: '近看',
@@ -650,6 +654,8 @@ const majestyCopy: Record<string, MajestyCopy> = {
       box: ['里面原本装着东西。还是箱子好。', '黄金地段。一居室，露天屋顶。'],
       basket: ['皇家毛线储备。', '毛线，等候审判。'],
       bowls: ['碗空了一半。这是紧急情况。', '晚饭晚了。永远都晚。'],
+      throned: ['她已就座。现在开庭。', '她坐下了。你可以继续站着。'],
+      scratched: ['柱子检查完毕。很快就该换新的了。', '指甲修好了。工作人员可以来扫地了。'],
     },
   },
   fa: {
@@ -677,7 +683,7 @@ const majestyCopy: Record<string, MajestyCopy> = {
       yawn: 'خمیازه بکش', stretch: 'کش بیا', knead: 'خمیر ورز بده', sleep: 'چرت بزن', stand: 'بایست',
     },
     gamesLabel: 'راه‌های سرگرم کردن او',
-    games: { call: 'صدایش کن', treat: 'تشویقی', ball: 'کلاف', feather: 'پر', laser: 'نقطه‌ی قرمز' },
+    games: { call: 'صدایش کن', treat: 'تشویقی', ball: 'کلاف', feather: 'پر', laser: 'نقطه‌ی قرمز', throne: 'تخت سلطنت', post: 'چنگ زدن' },
     featherHint: 'پر را حرکت دهید. دارد بررسی‌اش می‌کند.',
     laserHint: 'نقطه‌ی قرمز را روی زمین بکشید. آنجا حوزه‌ی اختیارات اوست.',
     closeUp: 'از نزدیک',
@@ -714,6 +720,8 @@ const majestyCopy: Record<string, MajestyCopy> = {
       box: ['اولش چیزی داخلش بود. خود جعبه بهتر است.', 'ملک مرغوب. یک‌خوابه، با سقف باز.'],
       basket: ['ذخیره‌ی سلطنتی کاموا.', 'کاموا، در انتظار محاکمه.'],
       bowls: ['کاسه نیمه‌خالی است. وضعیت اضطراری است.', 'شام دیر شده. همیشه دیر می‌شود.'],
+      throned: ['جلوس فرمودند. دادگاه رسمی است.', 'ایشان نشستند. شما می‌توانید ایستاده بمانید.'],
+      scratched: ['ستون بازرسی شد. به‌زودی باید عوض شود.', 'مانیکور تمام شد. کارکنان می‌توانند جارو بزنند.'],
     },
   },
 };

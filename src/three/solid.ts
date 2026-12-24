@@ -163,15 +163,22 @@ float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
 `;
 
-export const PROPS = 5;
+/** props 0 to 4 are the furniture (LAYOUT in room.ts), 5 the toys; the throne's cushion and back move and fade by themselves */
+export const CUSHION = 6;
+export const SHELL = 7;
+export const PROPS = 8;
 /** Lit the way she is lit, so the two belong to one photograph. */
 export function solidMaterial(picha: Picha, uniforms: Record<string, THREE.IUniform>) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { uKey: picha.uniforms.uKey, uKC: picha.uniforms.uKC, uAC: picha.uniforms.uAC, ...uniforms },
-    vertexShader: `attribute vec3 color;attribute vec2 tag;varying vec3 W,N,C,L;varying float S,F;uniform float uFade[${PROPS + 1}];
-void main(){L=position;C=color;S=tag.x;F=uFade[int(tag.y+.5)];W=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
-    fragmentShader: `uniform vec3 uKey,uKC,uAC,uGlow;uniform float uNight;varying vec3 W,N,C,L;varying float S,F;${NOISE}
+    uniforms: { uKey: picha.uniforms.uKey, uKC: picha.uniforms.uKC, uAC: picha.uniforms.uAC, uSh: picha.uniforms.uSh, uSM: picha.uniforms.uSM, uUn: picha.uniforms.uUn, uGY: picha.uniforms.uGY, uBl: picha.contacts, ...uniforms },
+    vertexShader: `attribute vec3 color;attribute vec2 tag;varying vec3 W,N,C,L;varying float S,F;uniform float uFade[${PROPS}];uniform vec3 uDent;uniform vec2 uLean;
+void main(){L=position;C=color;S=tag.x;int id=int(tag.y+.5);F=uFade[id];W=(modelMatrix*vec4(position,1.)).xyz;
+ if(id==${CUSHION}){vec2 e=W.xz-uDent.xy;W.y-=uDent.z*exp(-dot(e,e)/2.6)*smoothstep(1.35,1.7,position.y);}
+ if(id==1)W.xz+=uLean*position.y*position.y;
+ N=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`,
+    fragmentShader: `${picha.shadowGLSL}
+uniform vec3 uKey,uKC,uAC,uGlow;uniform float uNight,uOn;uniform vec4 uBl[${picha.contacts.value.length}];varying vec3 W,N,C,L;varying float S,F;${NOISE}
 void main(){if(F<.99&&hh(floor(gl_FragCoord.xy))>F)discard;
  vec3 n=normalize(N),v=normalize(cameraPosition-W);if(!gl_FrontFacing)n=-n;vec3 c=C;float ao=mix(.62,1.,smoothstep(-.1,1.1,W.y)),sheen=0.,k=0.;int s=int(S+.5);
  float px=length(fwidth(L))*1.2;
@@ -186,6 +193,10 @@ void main(){if(F<.99&&hh(floor(gl_FragCoord.xy))>F)discard;
  if(s==2){vec3 r=reflect(-v,n);float e=smoothstep(-.2,.9,r.y)*.6+.5*smoothstep(.75,1.,dot(r,uKey))+.16*sin(r.x*5.+r.y*7.);o=c*(.35+.95*e)*(uKC*.6+uAC*.4)+vec3(1.,.9,.7)*uKC*pow(max(0.,dot(r,uKey)),24.)*.7;}
  o+=sheen*mix(C,vec3(1.,.86,.9),.45)*lit*.8;
  o+=C*uGlow*max(0.,.55-.25*n.y)*ao;
+ // her shadow, and the dark where she touches
+ if(uOn>.5&&s!=2){float q=1.;for(int i=0;i<${picha.contacts.value.length};i++){vec3 e=uBl[i].xyz-W;float r=uBl[i].w,l=dot(e,e)+.004;q*=1.-.6*clamp(max(dot(e,n),0.)*r*r/(l*sqrt(l))*1.2,0.,1.);}
+  q=mix(.35,1.,q);vec3 h=abs((uSM*vec4(W,1.)).xyz);if(max(h.x,max(h.y,h.z))<1.)q*=mix(1.,mix(.5,1.,(shade(W+n*.03,.004,.014)+shade(W+n*.03,.004,.034))*.5),smoothstep(-.1,.3,dot(n,uKey)));
+  o*=mix(vec3(.42,.16,.24),vec3(1.),q);}
  gl_FragColor=vec4(o*mix(.72,1.,ao)*mix(1.,.66,uNight),1.);
 #include <colorspace_fragment>
 }`,

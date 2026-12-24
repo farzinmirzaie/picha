@@ -11,6 +11,7 @@ import {
   type PichaAct,
   type PichaLayer,
   type PichaPart,
+  type PichaPlace,
   type PichaMeasurements,
   type PichaZone,
 } from './picha/picha';
@@ -18,16 +19,19 @@ import { loadPicha } from './picha/assets';
 import { createFeather } from './feather';
 import { RUG, createRoom, type PropName, type RoomTheme } from './room';
 import { createToys, type ToyRemark } from './toys';
+import { createFollow } from './follow';
 
 export type StageView = 'full' | 'face' | 'paws';
 /** things to do with her */
-export type StageGame = 'call' | 'treat' | 'ball' | 'feather' | 'laser';
+export type StageGame = 'call' | 'treat' | 'ball' | 'feather' | 'laser' | PichaPlace;
 /** everything the page has a line for */
 export type StageRemark =
   | PichaZone
   | PropName
   | ToyRemark
   | 'purr'
+  | 'throned'
+  | 'scratched'
   | 'chin'
   | 'enough'
   | 'go'
@@ -248,7 +252,7 @@ export async function createStage(o: StageOptions) {
     }
     if (k === 'paws') {
       const mid = picha.joint('chest').clone().add(picha.joint('hips')).multiplyScalar(0.5);
-      const at = new THREE.Vector3(mid.x, 0.3, mid.z);
+      const at = new THREE.Vector3(mid.x, 0.3 + picha.root.y, mid.z);
       return { at, to: at.clone().add(turned(1, -9.6, 1.2).multiplyScalar(back())) };
     }
     const pose = heading;
@@ -279,11 +283,12 @@ export async function createStage(o: StageOptions) {
     } else fly = { ...f, pace: 4.4 };
     o.onView(k);
   };
+  const follow = createFollow(picha, room, cam);
   let touching = false;
   let asked = false;
   /** she changed position: reframe if someone asked for it, otherwise just drift along */
   function refocus() {
-    if (!picha || view !== 'full' || touching) return;
+    if (!picha || view !== 'full' || touching || picha.bound) return;
     const f = framing('full');
     if (asked) fly = { ...f, pace: 3 };
     else fly = { to: cam.position.clone().add(f.at).sub(ctl.target), at: f.at, pace: 2.3 };
@@ -376,12 +381,22 @@ export async function createStage(o: StageOptions) {
     }
   };
   let strokedAt = 0;
+  /** her throne and her post she uses, rather than looks at */
+  const use = (name: PichaPlace) => {
+    if (reduced) return false;
+    toys.quiet(25);
+    const up = picha.perch === name;
+    picha.visit(name);
+    remark(up ? 'throned' : name);
+    return true;
+  };
   /** a tap that was not on her: the rug, or one of her belongings */
   const visit = () => {
     const prop = room.pick(ndc, cam);
     const p = prop ? new THREE.Vector3(prop.x, 0, prop.z) : toys.floorAt(ndc, cam);
     if (!p || (!prop && Math.hypot(p.x - RUG.x, p.z - RUG.z) > RUG.r)) return;
     if (!prop) room.uniforms.uTap.value.set(p.x, p.z, 0, 1);
+    if (prop && (prop.name === 'throne' || prop.name === 'post') && use(prop.name)) return;
     toys.quiet();
     toys.onRug(p);
     picha.goTo(p.x, p.z, 1, ['sit']);
@@ -405,6 +420,7 @@ export async function createStage(o: StageOptions) {
       picha.purr.wakeUp();
       fingers.add(e.pointerId);
       touching = true;
+      follow.take();
       fly = null;
       picha.endStroke();
       if (fingers.size > 1) {
@@ -482,15 +498,16 @@ export async function createStage(o: StageOptions) {
     chinned = Math.max(0, chinned - dt);
     patience = Math.min(16, patience + dt * 0.8);
     cross = Math.max(0, cross - dt);
-    const { x, z } = picha.root;
+    const { x, y, z } = picha.root;
     const before = head.copy(picha.headPoint()).clone();
     picha.update(dt, cam.position, gaze);
     // the camera walks along with her; up close it keeps to her head
     const step =
       view === 'face'
         ? picha.headPoint().sub(before)
-        : new THREE.Vector3(picha.root.x - x, 0, picha.root.z - z);
-    if (step.lengthSq() && step.length() < 0.5) {
+        : new THREE.Vector3(picha.root.x - x, picha.root.y - y, picha.root.z - z);
+    if (view === 'full' && follow.update(dt, ctl.target)) fly = null;
+    else if (step.lengthSq() && step.length() < 0.5) {
       cam.position.add(step);
       ctl.target.add(step);
       fly?.to.add(step);
@@ -583,7 +600,13 @@ export async function createStage(o: StageOptions) {
       } else if (game === 'laser') toys.dot(on);
       else if (game === 'ball') toys.toss();
       else if (game === 'treat') toys.treat(cam);
-      else {
+      else if (game === 'throne' || game === 'post') {
+        if (use(game)) return;
+        // a calm visitor gets a calm cat: she only walks over
+        const p = toys.onRug(new THREE.Vector3(room.places[game].x, 0, room.places[game].z));
+        picha.goTo(p.x, p.z, 1, ['sit']);
+        remark(game);
+      } else {
         // calling a cat: she hears you every time
         toys.quiet();
         const p = toys.onRug(cam.position.clone().setY(0), 3);

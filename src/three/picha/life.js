@@ -3,6 +3,7 @@
 // What Picha does with her time. Poses stay plain numbers; acts are small movements layered on top of them.
 import { ss, mix, clamp } from './sculpt.js';
 import { keyed, eased, leapRate } from './feet.js';
+import { Den } from './den.js';
 const Z6 = [0, 0, 0, 0, 0, 0];
 export const PD = {
   cu: 0,
@@ -265,6 +266,21 @@ export function addPoses(P, HF, HH) {
     hp: 0,
     np: 0.5,
   };
+  // reared up at the scratching post: weight on the hind feet, back long, front paws on the rope (den.js puts them there)
+  P.scratch = {
+    ...P.stand,
+    hip: [0, 2.12, -1.42],
+    sh: 2.02,
+    sp: [-0.08, -0.1, -0.06],
+    sc: -0.3,
+    f: [0.22, 0.13, 0.9, PI + 0.75, -1.45, 0],
+    h: [0.38, 0.13, -0.02, HH + 0.25, 0, 0.1],
+    kn: 0.2,
+    tail: [0, 0.3, 0.9, 0.5],
+    hp: -0.32,
+    np: 0.3,
+    la: 0.15,
+  };
   P.land = { ...P.crouch, sh: 0.42, f: [0.3, 0.12, 0.62, HF - 0.35, 0, 0], np: 0.9 };
   for (const k in P) P[k] = { ...PD, ...P[k] };
   return P;
@@ -272,7 +288,8 @@ export function addPoses(P, HF, HH) {
 // a cat gets up front end first, and folds down through a sit
 // which position can follow which; she always takes the shortest natural way round
 const NEXT = {
-  stand: ['sit', 'walk', 'stretch', 'crouch'],
+  stand: ['sit', 'walk', 'stretch', 'crouch', 'scratch'],
+  scratch: ['stand'],
   walk: ['stand', 'sit', 'crouch'],
   stretch: ['stand'],
   sit: ['stand', 'lie', 'crouch'],
@@ -289,6 +306,7 @@ const TIME = {
   stand: 1,
   walk: 0.4,
   stretch: 1.3,
+  scratch: 1.3,
   lie: 1.2,
   crouch: 1.3,
   loaf: 1.3,
@@ -492,6 +510,52 @@ export const STAGE = {
       P.ro += 0.055 * (bump(k, 0.05, 0.38) - bump(k, 0.28, 0.62)) + 0.03 * bump(k, 0.7, 1);
     },
   },
+  // up the post: a dip, then the chest swings up over the hind legs
+  rear: {
+    d: 1.25,
+    t: {
+      hipy: [0.1, 0.8],
+      hip: [0.05, 0.8],
+      sp: [0.2, 0.95],
+      sh: [0.08, 0.86],
+      sc: [0.2, 0.9],
+      f: [0.2, 0.62],
+      h: [0.1, 0.7],
+      kn: [0.1, 0.7],
+      np: [0.1, 0.8],
+      hp: [0, 0.45],
+      drop: [0, 0.8],
+      wrap: [0, 0.8],
+    },
+    g: (P, k) => {
+      P.hip[1] -= 0.26 * bump(k, 0, 0.5);
+      P.sh -= 0.05 * bump(k, 0, 0.24);
+    },
+  },
+  // and down again, front paws first
+  drop: {
+    d: 1.3,
+    t: {
+      hipy: [0.3, 1],
+      hip: [0.1, 0.9],
+      sp: [0.05, 0.6],
+      sh: [0, 0.42],
+      sc: [0, 0.5],
+      f: [0.02, 0.3],
+      h: [0.2, 0.9],
+      kn: [0.2, 0.9],
+      np: [0, 0.6],
+      hp: [0, 0.5],
+      drop: [0.1, 0.9],
+      wrap: [0.1, 0.9],
+    },
+    g: (P, k) => {
+      P.sh -= 0.2 * bump(k, 0.3, 0.95);
+      P.hip[1] -= 0.16 * bump(k, 0.2, 0.9);
+      P.hp += 0.3 * bump(k, 0, 0.6);
+      P.np += 0.35 * bump(k, 0.05, 0.9);
+    },
+  },
   up: {
     d: 1.6,
     t: {
@@ -559,6 +623,7 @@ export const STAGE = {
   },
 };
 export const stageOf = (a, b) =>
+  b === 'scratch' ? STAGE.rear : a === 'scratch' ? STAGE.drop :
   b === 'sit' && (a === 'stand' || a === 'walk')
     ? STAGE.sit
     : b === 'stand' && a === 'sit'
@@ -600,6 +665,7 @@ export const staged = (a, b, k, S) => {
   return o;
 };
 export const HOLD = { groom: 13.5, yawn: 4.5, wiggle: 2.3, pounce: 1.26, stretch: 4 };
+Object.assign(HOLD, { gaze: 1.15, hop: 2, turn: 9, claw: 5.8, pleased: 1.9 }); // on her furniture, see den.js
 HOLD.sniff = 5.4; // nose down to something on the floor (errand), and eating it
 const BASE = { groom: ['sit', 'lie', 'loaf'], yawn: ['sit', 'lie', 'loaf', 'stand'] };
 const pulse = (t, a, b, c, d) => ss(a, b, t) * (1 - ss(c, d, t));
@@ -759,12 +825,19 @@ export class Life {
     this.toyT = 0;
     this.arch = 0;
     this.wake = 0;
+    this.den = new Den(this);
+    this.feet.clear = (x, z) => this.den.clear(x, z);
+    this.feet.square = (a, b) => this.den.square(a, b);
+    this.feet.perched = () => !!this.den.perch;
+    this.feet.fence = (w) => this.den.fence(w);
+    this.feet.tame = (r, to) => this.den.tame(r, to);
   }
   busy() {
     return !!(this.act || this.queue.length);
   }
   // a plan is a list: pose names and act names, played in order
   plan(list, user) {
+    if (this.den.hold(() => this.plan(list, user), list)) return;
     this.queue = [...list];
     this.act = null;
     this.way = null;
@@ -789,13 +862,19 @@ export class Life {
   }
   start(n, o = {}) {
     this.act = { n, t: 0, d: o.d || HOLD[n] || 6, ...o };
+    if (!this.den.start(this.act)) return this.plan(['sit']);
     if (n === 'pounce') {
       const r = this.root,
         a = r.yaw;
       let L = o.far ?? 2.7;
-      while (L > 0 && (Math.abs(r.x + Math.sin(a) * L) > 5 || Math.abs(r.z + Math.cos(a) * L - 0.6) > 4))
-        L -= 0.1;
-      while (L > 0 && Math.hypot(r.x + Math.sin(a) * L, r.z + Math.cos(a) * L - 0.6) > 4.4) L -= 0.1; // and stay on the rug
+      const from = Math.hypot(r.x, r.z - 0.6),
+        off = (l) => {
+          const x = r.x + Math.sin(a) * l,
+            z = r.z + Math.cos(a) * l - 0.6,
+            d = Math.hypot(x, z);
+          return (Math.abs(x) > 5 || Math.abs(z) > 4 || d > 4.4) && d > from - l * 0.8; // stay on the rug, or head for it
+        };
+      while (L > 0 && off(L)) L -= 0.1;
       L = Math.max(0, L);
       this.feet.leap(Math.sin(a) * L, Math.cos(a) * L);
     }
@@ -804,6 +883,8 @@ export class Life {
     this.pose(n);
   }
   walkTo(x, z, then = []) {
+    if (this.den.hold(() => this.walkTo(x, z, then))) return;
+    this.via = null;
     this.queue = then;
     this.act = null;
     this.way = [x, z];
@@ -830,6 +911,8 @@ export class Life {
       () =>
         this.plan(l);
     this.dwell = 7 + this.R() * 9;
+    const own = this.den.think(n);
+    if (own) return typeof own === 'string' ? this.plan([own]) : own();
     const stroll = () => this.walkTo(...this.spot(), [this.R() < 0.7 ? 'sit' : 'loaf']);
     if (n === 'sleep') {
       this.dwell = 5;
@@ -865,6 +948,7 @@ export class Life {
   }
   // ---- every frame, before the skeleton is solved
   update(dt, o) {
+    this.den.update(dt);
     const st = this.st,
       r = this.root,
       settled = st.k === 1 && !st.q.length;
@@ -874,7 +958,7 @@ export class Life {
     this.wake = Math.max(0, this.wake - dt);
     if (this.act) {
       const a = this.act;
-      if (!(a.t === 0 && !settled && a.n !== 'pounce')) a.t += dt * (a.n === 'pounce' ? leapRate(a.t) : 1);
+      if (!(a.t === 0 && !settled && a.n !== 'pounce')) a.t += dt * (a.n === 'pounce' ? leapRate(a.t) : a.C ? a.C.rate : 1);
       if (a.n === 'pounce') {
         if (a.t > 0.17 && !a.u) {
           a.u = 1;
@@ -888,7 +972,7 @@ export class Life {
       if (a.t >= a.d) {
         this.act = null;
         this.idle = Math.min(this.idle, 0);
-        this.next();
+        if (!this.den.end(a)) this.next();
       }
     } else if (this.queue.length && settled && !this.way && st.name !== 'walk') {
       a: {
@@ -914,7 +998,9 @@ export class Life {
         w = wrap(Math.atan2(dx, dz) - r.yaw);
       const yr = clamp(w * 1.7, -0.68, 0.68) * this.feet.give(Math.sign(w));
       r.yr += (yr - r.yr) * (1 - Math.exp(-dt * (Math.abs(yr) < Math.abs(r.yr) ? 6 : 2.6)));
-      sp = st.walk * mix(1, 0.3, ss(0.45, 1.4, Math.abs(w))) * mix(0.42, 1, ss(1, 3, d));
+      // she slows down in time for her furniture
+      const slow = this.den.goal && !this.via ? this.near - 0.7 : 0;
+      sp = st.walk * mix(1, 0.3, ss(0.45, 1.4, Math.abs(w))) * mix(0.42, 1, ss(1 + slow, 3 + slow, d));
       r.yaw += r.yr * dt * st.walk;
       const vx = Math.sin(r.yaw) * sp * this.gait,
         vz = Math.cos(r.yaw) * sp * this.gait;
@@ -925,6 +1011,13 @@ export class Life {
       this.wt = (this.wt || 0) + dt;
       // Sent somewhere, or hunting: she stops a set distance short, and turns on the spot rather than circle
       // what she came for or step off the rug.
+      if (this.via && d < 1.5) {
+        // round the corner first, then on to what she came for
+        this.way = this.via.shift() || this.way;
+        if (!this.via.length) this.via = null;
+        this.errandWay = this.way;
+        return void (this.sp = sp);
+      }
       const sent = this.way === this.errandWay;
       if (sent || (this.toy && this.hunting)) {
         const there = sent && d < this.near + 0.1;
@@ -948,6 +1041,10 @@ export class Life {
     }
     this.sp = sp;
     if (o.calm) return;
+    if (this.toy && this.den.perch) {
+      if (!this.busy()) this.den.leave(() => {});
+      return;
+    }
     if (this.toy && this.hunting) return this.hunt(dt, settled);
     if (this.toy) return this.play(dt, settled);
     if (
@@ -1012,6 +1109,7 @@ export class Life {
   // ---- the playground: things the room asks of her (used through picha.goTo / picha.setPrey)
   /** Walk to a spot, stop `near` short of it, then do `then`. */
   errand(x, z, near, then) {
+    if (this.den.hold(() => this.errand(x, z, near, then))) return;
     this.walkTo(x, z, then);
     this.errandWay = this.way;
     this.errandAt = [x, z];
@@ -1152,6 +1250,7 @@ export class Life {
       P.hp -= b2 * 0.01 * k;
       if (!up) P.hr += this.sX * 0.03 * k * (st.name === 'sleep' ? 0.4 : 1);
     }
+    this.den.overlay(P, a, t);
     if (a)
       switch (a.n) {
         case 'yawn':
@@ -1298,6 +1397,7 @@ export class Life {
         };
     }
     P.ta += this.lash;
+    P.sh += this.root.tilt || 0;
     if (this.bat) {
       const b = this.bat;
       b.t += o.dt;

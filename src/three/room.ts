@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import type { Picha } from './picha/picha';
-import { NOISE, PROPS, Workshop, solidMaterial, tau } from './solid';
+import { CUSHION, NOISE, PROPS, SHELL, Workshop, solidMaterial, tau } from './solid';
 
 /** the rug: centre and radius; the floorboards lie this much lower */
 export const RUG = { x: 0, z: 0.5, r: 5.6, up: 0.1 };
@@ -32,12 +32,25 @@ const put = (name: PropName, deep: number, side: number, r: number, h: number, t
   return { name, x, z, yaw: Math.atan2(-x, RUG.z - z) + turn, r, h };
 };
 const LAYOUT: Prop[] = [
-  put('throne', 11, -2.8, 2, 3.6, 0.1),
-  put('post', 10.6, 3.5, 1.5, 5.4),
-  put('box', 7.6, 8.2, 1.9, 2.4, 0.5),
+  put('throne', 11.5, -3.2, 2.5, 5, 0.04),
+  put('post', 10.6, 3.6, 1.45, 7),
+  put('box', 6.6, 9.2, 1.9, 2.4, 0.5),
   put('basket', 5.6, -8.9, 1.2, 1.5),
   put('bowls', -10.6, -4.4, 1.3, 0.5),
 ];
+
+// ---- what she can stand on. Heights are world heights; the mesh and her paws read the same formulas.
+/** the throne's cushion: half its width and depth, the height of its seam, and how far it swells */
+const SEAT = { w: 1.95, d: 1.9, y: 1.5, puff: 0.36 };
+/** the scratching post: rope radius, its foot (radius, height), and where she stands to use it (from the post, as an angle) */
+const POST = { r: 0.42, foot: 1.4, top: 0.1, side: Math.atan2(0.507, 0.862) + 0.35 };
+const ROUND = 2 / 0.55;
+/** 0 in the middle of the cushion, 1 on its seam */
+const seatEdge = (x: number, z: number) =>
+  (Math.abs(x / SEAT.w) ** ROUND + Math.abs(z / SEAT.d) ** ROUND) ** (1 / ROUND);
+const seatTop = (k: number) => SEAT.y + SEAT.puff * Math.sqrt(Math.max(0, 1 - k ** 5)) * (1.03 - 0.06 * k * k);
+/** her weight on the cushion: how much it gives at a distance from her middle (the shader has the same line) */
+const give = (d2: number) => Math.exp(-d2 / 2.6);
 
 export interface RoomTheme {
   top: string;
@@ -67,51 +80,55 @@ function furnish() {
   const gold = '#e2a64a';
   const [throne, post, box, basket, bowls] = LAYOUT;
 
-  // ---- the throne: a scallop-shell seat, too grand for the job
+  // ---- the throne: a scallop-shell seat, too grand for the job. Wide enough for her to turn round and lie down on.
   w.at(throne.x, throne.z, throne.yaw, 0);
-  const ribs = (u: number) => 1 + 0.028 * Math.abs(Math.sin(u * Math.PI * 16)) ** 0.7;
-  w.turned([[1.42, 0.3], [1.7, 0.42], [1.8, 0.85], [1.72, 1.22], [1.35, 1.36], [0, 1.4]], deep, 'velvet', 96, [0, 0, 0], ribs);
-  w.turned([[1.44, 0.16], [1.6, 0.2], [1.62, 0.3], [1.46, 0.36]], gold, 'gold', 48);
+  const ribs = (u: number) => 1 + 0.022 * Math.abs(Math.sin(u * Math.PI * 20)) ** 0.7;
+  w.turned([[1.66, 0.3], [1.94, 0.4], [2.06, 0.74], [1.98, 1.1], [1.7, 1.28], [0, 1.32]], deep, 'velvet', 112, [0, 0, 0], ribs);
+  w.turned([[1.68, 0.16], [1.84, 0.2], [1.86, 0.3], [1.7, 0.36]], gold, 'gold', 56);
   for (let i = 0; i < 6; i++) {
     const a = (i + 0.5) * (tau / 6);
-    w.turned([[0.09, -0.1], [0.12, 0], [0.09, 0.08], [0.16, 0.2]], gold, 'gold', 12, [Math.sin(a) * 1.32, 0, Math.cos(a) * 1.32]);
+    w.turned([[0.1, -0.1], [0.14, 0], [0.1, 0.08], [0.18, 0.2]], gold, 'gold', 12, [Math.sin(a) * 1.55, 0, Math.cos(a) * 1.55]);
   }
+  w.at(throne.x, throne.z, throne.yaw, SHELL);
   const shell = (u: number, v: number, thick: number): [number, number, number] => {
     const a = Math.PI * (1.08 * (1 - u) - 0.04);
     const rib = Math.abs(Math.sin(u * Math.PI * 7)) ** 0.6;
     const q = v * (1 + 0.05 * rib);
-    const x = Math.cos(a) * 2.02 * q;
-    return [x, 1.05 + Math.sin(a) * 2.35 * q, -1.2 - 0.5 * v + 0.16 * x * x + thick * (0.16 + 0.2 * rib * Math.sqrt(v) * (1.15 - v * 0.55))];
+    const x = Math.cos(a) * 2.55 * q;
+    return [x, 1.0 + Math.sin(a) * 3.75 * q, -2.32 - 0.75 * v + 0.12 * x * x + thick * (0.16 + 0.22 * rib * Math.sqrt(v) * (1.15 - v * 0.55))];
   };
   w.sheet(84, 10, (u, v) => shell(u, v, 1), (_, v) => (v > 0.95 ? '#d98aa6' : rose), 'velvet');
   w.sheet(84, 3, (u, v) => { const p = shell(1 - u, v, 0); p[2] -= 0.14; return p; }, deep, 'velvet');
   w.sheet(84, 2, (u, v) => { const p = shell(u, 1, 1); p[2] += (-0.55 * v); return p; }, rose, 'velvet');
-  w.cord((t) => { const p = shell(t, 1.012, 1); p[2] -= 0.02; return p; }, 0.05, 90, gold, 'gold');
-  for (const [a, r] of [[0, 0.17], [-0.3, 0.11], [0.3, 0.11]]) w.ball(r, [a * 1.6, 3.72 - Math.abs(a) * 0.5, -1.32], gold, 'gold', 8);
+  w.cord((t) => { const p = shell(t, 1.012, 1); p[2] -= 0.02; return p; }, 0.06, 90, gold, 'gold');
+  for (const [a, r] of [[0, 0.2], [-0.34, 0.13], [0.34, 0.13]]) w.ball(r, [a * 1.6, 5.02 - Math.abs(a) * 0.5, -2.98], gold, 'gold', 8);
   // the cushion on it
+  w.at(throne.x, throne.z, throne.yaw, CUSHION);
   const sq = (x: number, k: number) => Math.sign(x) * Math.abs(x) ** k;
   const pillow = (u: number, b: number): [number, number, number] => {
-    const c = Math.cos(b);
-    const x = sq(Math.sin(u * tau), 0.55);
-    const z = sq(Math.cos(u * tau), 0.55);
-    return [x * 1.12 * c ** 0.4, 1.68 + 0.3 * Math.sin(b) * (1.15 - 0.2 * (x * x + z * z)), z * 1.02 * c ** 0.4 + 0.12];
+    const k = Math.max(0, Math.cos(b) - 0.0032) ** 0.4;
+    const top = seatTop(k);
+    return [sq(Math.sin(u * tau), 0.55) * SEAT.w * k, b > 0 ? top : 2 * SEAT.y - top, sq(Math.cos(u * tau), 0.55) * SEAT.d * k];
   };
-  w.sheet(56, 14, (u, v) => pillow(u, (v - 0.5) * Math.PI * 0.998), cream, 'velvet');
-  w.cord((t) => pillow(t, 0), 0.035, 64, gold, 'gold');
-  for (const [x, z] of [[1, 1], [-1, 1]])
-    w.turned([[0.02, -0.52], [0.13, -0.46], [0.07, -0.16], [0.09, -0.06], [0, 0]], gold, 'gold', 10, [x * 1.12, 1.68, z * 1.02 + 0.12]);
+  w.sheet(72, 22, (u, v) => pillow(u, (v - 0.5) * Math.PI * 0.998), cream, 'velvet');
+  w.cord((t) => pillow(t, 0), 0.04, 80, gold, 'gold');
+  for (const x of [1, -1])
+    w.turned([[0.02, -0.52], [0.13, -0.46], [0.07, -0.16], [0.09, -0.06], [0, 0]], gold, 'gold', 10, [x * SEAT.w, SEAT.y, SEAT.d]);
 
   // ---- the scratching post, with a look-out on top
   w.at(post.x, post.z, post.yaw, 1);
-  w.turned([[1.5, -0.1], [1.54, 0], [1.5, 0.12], [0, 0.14]], '#b9785a', 'matt', 48);
-  w.turned([[1.34, 0.12], [1.36, 0.2], [1.2, 0.26], [0, 0.27]], rose, 'velvet', 48);
-  w.turned([[0.42, 0.24], [0.42, 2.6]], '#d9b78c', 'rope', 28);
-  w.turned([[0.42, 2.6], [0.56, 2.64], [0.56, 2.8], [0.42, 2.84]], gold, 'gold', 28);
-  w.turned([[0.42, 2.84], [0.42, 4.62]], '#e7c79e', 'rope', 28);
-  w.turned([[0.4, 4.56], [1.3, 4.64], [1.42, 4.76], [1.38, 4.92], [1.2, 4.95]], '#b9785a', 'matt', 48);
-  w.turned([[1.28, 4.9], [1.4, 5.04], [1.3, 5.22], [0.95, 5.14], [0, 5.1]], cream, 'velvet', 48);
-  w.cord((t) => [0.95, 4.66 - t * 1.25, 0.75], 0.018, 4, gold, 'gold');
-  w.ball(0.25, [0.95, 3.2, 0.75], '#d9729a', 'yarn', 10);
+  w.turned([[POST.foot, -0.1], [POST.foot + 0.03, -0.04], [POST.foot, 0.02], [0, 0.03]], '#b9785a', 'matt', 48);
+  w.turned([[1.28, 0.02], [1.3, 0.07], [1.2, POST.top], [0, POST.top]], rose, 'velvet', 48);
+  w.turned([[POST.r, 0.08], [POST.r, 2.5]], '#d9b78c', 'rope', 28);
+  w.turned([[POST.r, 2.5], [0.52, 2.54], [0.52, 2.68], [POST.r, 2.72]], gold, 'gold', 28);
+  w.turned([[POST.r, 2.72], [POST.r, 6.1]], '#e7c79e', 'rope', 28);
+  w.turned([[0.4, 6.06], [1.14, 6.14], [1.26, 6.26], [1.22, 6.42], [1.06, 6.45]], '#b9785a', 'matt', 48);
+  w.turned([[1.12, 6.4], [1.24, 6.54], [1.14, 6.7], [0.84, 6.64], [0, 6.6]], cream, 'velvet', 48);
+  // a toy on a string, on the side she does not scratch
+  const far = POST.side - post.yaw + 2.6;
+  const [bx, bz] = [Math.sin(far) * 0.98, Math.cos(far) * 0.98];
+  w.cord((t) => [bx, 6.16 - t * 1.25, bz], 0.018, 4, gold, 'gold');
+  w.ball(0.25, [bx, 4.7, bz], '#d9729a', 'yarn', 10);
 
   // ---- a cardboard box. It came with something in it. She prefers the box.
   w.at(box.x, box.z, box.yaw, 2);
@@ -328,7 +345,12 @@ export function createRoom(picha: Picha) {
     uSnack: { value: new THREE.Vector4() },
     uTap: { value: new THREE.Vector4() },
     uDot: { value: new THREE.Vector3() },
-    uFade: { value: new Array<number>(PROPS + 1).fill(1) },
+    uFade: { value: new Array<number>(PROPS).fill(1) },
+    /** her weight on the cushion: middle of the dent (x, z) and its depth; and how far the post leans (x, z) */
+    uDent: { value: new THREE.Vector3() },
+    uLean: { value: new THREE.Vector2() },
+    /** she is on or at a piece of furniture, so it has to show her shadow */
+    uOn: { value: 0 },
   };
   const wall = new THREE.Mesh(
     new THREE.CylinderGeometry(WALL, WALL, 16.1, 96, 1, true),
@@ -343,7 +365,7 @@ export function createRoom(picha: Picha) {
       fragmentShader: floorFrag(picha.shadowGLSL, picha.contacts.value.length),
     }),
   );
-  const material = solidMaterial(picha, { uFade: u.uFade, uGlow: u.uGlow, uNight: u.uNight });
+  const material = solidMaterial(picha, { uFade: u.uFade, uGlow: u.uGlow, uNight: u.uNight, uDent: u.uDent, uLean: u.uLean, uOn: u.uOn });
   const props = new THREE.Mesh(furnish(), material);
   // drawn after her: what she covers is never shaded
   props.renderOrder = 1;
@@ -356,8 +378,32 @@ export function createRoom(picha: Picha) {
   const ray = new THREE.Raycaster();
   const tmp = new THREE.Vector3();
   let first = true;
+  const [throne, post] = LAYOUT;
+  const [ts, tc] = [Math.sin(throne.yaw), Math.cos(throne.yaw)];
+  /** how the cushion gives: a stiff spring, so it dips a little too far when she lands */
+  const dent = { v: 0 };
+  /** the height of what is underfoot, for something at height y */
+  const ground = (x: number, z: number, y = 0) => {
+    const dx = x - throne.x;
+    const dz = z - throne.z;
+    const k = seatEdge(dx * tc - dz * ts, dx * ts + dz * tc);
+    if (k < 1 && y > 0.8) {
+      const d = u.uDent.value;
+      return seatTop(k) - d.z * give((x - d.x) ** 2 + (z - d.y) ** 2);
+    }
+    if (Math.hypot(x - post.x, z - post.z) < POST.foot) return POST.top;
+    return Math.hypot(x - RUG.x, z - RUG.z) < RUG.r ? 0 : -RUG.up;
+  };
+  picha.ground = ground;
+  const places = {
+    throne: { x: throne.x, z: throne.z, yaw: throne.yaw, front: SEAT.d },
+    post: { x: post.x, z: post.z, yaw: POST.side, r: POST.r },
+  };
+  picha.settle(places);
   return {
     group,
+    places,
+    ground,
     uniforms: u,
     /** shared by the toys, so they are lit alike */
     material,
@@ -369,8 +415,23 @@ export function createRoom(picha: Picha) {
       u.uNight.value = t.night;
     },
     update(dt: number, eye: THREE.Vector3) {
-      const { x, z } = picha.root;
+      const { x, z, yaw } = picha.root;
       u.uAt.value.set(x, z);
+      const seated = picha.perch === 'throne';
+      u.uOn.value = seated || Math.hypot(x - throne.x, z - throne.z) < 6 || Math.hypot(x - post.x, z - post.z) < 4.5 ? 1 : 0;
+      {
+        const d = u.uDent.value;
+        const n = Math.max(1, Math.ceil(dt / 0.012));
+        for (let i = 0; i < n; i++) {
+          dent.v += ((seated ? 0.15 : 0) - d.z) * 170 * (dt / n) - dent.v * 13 * (dt / n);
+          d.z += dent.v * (dt / n);
+        }
+        // the dent is under her middle, a little behind where she counts from
+        const k = d.z < 0.02 ? 1 : 1 - Math.exp(-dt * 5);
+        d.x += (x - Math.sin(yaw) * 0.4 - d.x) * k;
+        d.y += (z - Math.cos(yaw) * 0.4 - d.y) * k;
+        u.uLean.value.set(picha.lean.x, picha.lean.z);
+      }
       const above = eye.y > 0.05;
       wall.visible = floor.visible = props.visible = above;
       // step aside for the camera: measured on the floor, from the eye to her
@@ -386,9 +447,16 @@ export function createRoom(picha: Picha) {
         const over = eye.y + ((1.5 - eye.y) * Math.max(0, along)) / len > p.h + 1.2;
         const close = Math.hypot(px, pz) < p.r + 4.5;
         const blocks = (close && along < len) || (along > -p.r - 1 && along < len && aside < p.r + (over ? 0.4 : 2.4) && !(over && along > p.r + 2));
-        const to = blocks ? 0 : 1;
+        // what she sits on stays; only the back of the throne steps aside when you look from behind it
+        const hers = i === 0 ? picha.bound === 'throne' : i === 1 && Math.hypot(x - p.x, z - p.z) < 3.4;
+        const to = blocks && !hers ? 0 : 1;
         const f = u.uFade.value;
-        f[i] = first ? to : f[i] + Math.sign(to - f[i]) * Math.min(Math.abs(to - f[i]), dt * 3);
+        const fade = (j: number, to: number) =>
+          (f[j] = first ? to : f[j] + Math.sign(to - f[j]) * Math.min(Math.abs(to - f[j]), dt * 3));
+        fade(i, to);
+        if (i) return;
+        fade(CUSHION, to);
+        fade(SHELL, picha.bound === 'throne' && -px * ts - pz * tc < -0.5 ? 0 : to);
       });
       first = false;
       u.uTap.value.w = Math.max(0, u.uTap.value.w - dt * 1.1);

@@ -205,6 +205,8 @@ export async function createPicha({
     uPick: { value: 0 },
     uKey: { value: new V(...KEY) },
     uUn: { value: 0 },
+    /** the height of what she is standing on: her fur lies on it */
+    uGY: { value: 0 },
     uSkin: { value: 0 },
     uSel: { value: -1 },
     uFade: { value: 0 },
@@ -272,7 +274,7 @@ uniform float uUn;
 #endif
 uniform sampler2D uSh;uniform mat4 uSM;
 float shade(vec3 w,float bias,float r){vec4 s=uSM*vec4(w,1.);vec3 c=s.xyz*.5+.5;float o=0.;for(int i=0;i<12;i++){float f=float(i);float a=f*2.4,q=r*sqrt((f+.5)/12.);o+=step(c.z-bias,texture2D(uSh,c.xy+vec2(cos(a),sin(a))*q).r);}return o/12.;}
-float groundAO(vec3 p,vec3 n){return max(uUn,mix(.5,1.,smoothstep(-.05,.85,p.y+n.y*.3)));}`;
+uniform float uGY;float groundAO(vec3 p,vec3 n){return max(uUn,mix(.5,1.,smoothstep(-.05,.85,p.y-uGY+n.y*.3)));}`;
   const LIT = `
 uniform vec3 uKey,uKC,uAC;uniform float uSoft;
 #ifndef UN
@@ -1100,7 +1102,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       F[1] += o.tl || 0;
       F[0] = lx;
       F[2] = lz;
-      F[1] += o.y - RT.y;
+      F[1] += o.y + o.g - RT.y;
       F[3] += o.mt * mix(0.3, 1, k);
       F[4] += o.tp * mix(0.4, 1, k);
       F[5] += o.r - RT.yaw;
@@ -1268,7 +1270,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       d = 0.7;
       st.walk = Math.max(st.walk, 0.2);
       feetC.mv = null;
-      st.ph = st.src && st.name === 'stand' && st.k < 1 ? 0.94 : 0.86;
+      st.ph = st.src && st.name === 'stand' && st.k < 1 ? 0.94 : 0.84;
       for (const q of FT) {
         feetC.s[q].sw = null;
         feetC.s[q].cy = 0;
@@ -1384,8 +1386,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
    if(root.z<-.9&&root.y>.5&&root.y<1.6&&nrm.z<.03){int f_=root.x>0.?${ID.femL}:${ID.femR};float sw_=0.,c_=0.;for(int k=0;k<4;k++){int q=int(si[k]+.5)-f_;if(q==1||q==2)sw_+=sw[k];}for(int k=0;k<3;k++)c_+=texelFetch(uBT,ivec2(f_*3+3+k,0),0).y*texelFetch(uBT,ivec2(f_*3+k,0),0).z;L*=1.-smoothstep(.45,.85,c_)*smoothstep(.15,.4,sw_)*smoothstep(.03,-.1,nrm.z);n=normalize(n+vec3(0.,.8,0.)*sitK()*smoothstep(.45,.2,length(root.yz-vec2(1.24,-1.5))));}`
        : ''
    }
-   if(uUn<.5&&p.y<L*2.){float h=max(0.,p.y-.012)/max(L,1e-3),k;vec2 f=normalize(a.xz+n.xz*.6+vec2(1e-4));k=max(0.,-1.6*h-a.y);a.y+=k;a.xz+=f*k*mix(.45,.2,tl_);h=k;k=max(0.,-a.y-b.y-2.*max(0.,p.y-.012)/max(L,1e-3));b.y+=k;b.xz+=f*k*mix(.3,.1,tl_);L*=1.-mix(.3,.5,tl_)*min(1.,h+k*.6);} // a hair that would run into the floor bends early and comes to rest on it
-  p+=L*(a*(t-.5*t*t)+b*.5*t*t);vec3 tg=normalize(mix(a,b,t));${ph ? '' : '{float ph_=sin(root.x*7.3+root.z*5.1)*2.+root.y*6.1+fract(par.y*7919.)*.9,am=smoothstep(.08,.30,L)*mix(.085,.06,tl_),om=mix(5.,7.5,fract(par.y*331.))*mix(1.,.5,tl_);vec3 sd_=normalize(cross(tg,n)+vec3(1e-4));p+=sd_*L*am*t*sin(ph_+om*t);tg=normalize(tg+sd_*am*(sin(ph_+om*t)+om*t*cos(ph_+om*t)));}'}{float fl=.008+.02*fract(par.y*9000.);if(uUn<.5&&p.y<fl)p.y=fl;}
+   p.y-=uGY;if(uUn<.5&&p.y<L*2.){float h=max(0.,p.y-.012)/max(L,1e-3),k;vec2 f=normalize(a.xz+n.xz*.6+vec2(1e-4));k=max(0.,-1.6*h-a.y);a.y+=k;a.xz+=f*k*mix(.45,.2,tl_);h=k;k=max(0.,-a.y-b.y-2.*max(0.,p.y-.012)/max(L,1e-3));b.y+=k;b.xz+=f*k*mix(.3,.1,tl_);L*=1.-mix(.3,.5,tl_)*min(1.,h+k*.6);} // a hair that would run into the floor bends early and comes to rest on it
+  p+=L*(a*(t-.5*t*t)+b*.5*t*t);vec3 tg=normalize(mix(a,b,t));${ph ? '' : '{float ph_=sin(root.x*7.3+root.z*5.1)*2.+root.y*6.1+fract(par.y*7919.)*.9,am=smoothstep(.08,.30,L)*mix(.085,.06,tl_),om=mix(5.,7.5,fract(par.y*331.))*mix(1.,.5,tl_);vec3 sd_=normalize(cross(tg,n)+vec3(1e-4));p+=sd_*L*am*t*sin(ph_+om*t);tg=normalize(tg+sd_*am*(sin(ph_+om*t)+om*t*cos(ph_+om*t)));}'}{float fl=.008+.02*fract(par.y*9000.);if(uUn<.5&&p.y<fl)p.y=fl;p.y+=uGY;}
    vec3 v=normalize(cameraPosition-p);float dist=length(cameraPosition-p);float wd=max(par.y*uFat,dist*${this.fine ? '.00105' : '.0007*min(1.,uFat*.55)'})*(1.-t*t*${this.fine ? '.4' : '.86'})*step(1e-5,L)${this.rig && !ph ? '*(1.+.6*fa)*(t<.01?mix(1.,.2,sd0):1.);p-=n*.04*sd0*step(t,.01)' : ''};
    p+=normalize(cross(tg,v))*position.x*wd*.5;Q=vec3(position.x,t,fract(par.y*91357.+root.x*37.));N=n;T=tg;C=tint*mix(par.w,1.,smoothstep(.1,.95,t)*.75);W=p;${this.rig ? 'if(fa>.01){float q=min(1.1,fq+L*t/0.276);N=normalize(n+fd*fa*mix(.5,-.7,smoothstep(.5,1.1,q))-fs*fa*.3);C*=1.-fa*0.6*max(smoothstep(1.,.25,q),.6*smoothstep(.45,.05,abs(fw)));}' : ''}${
      this.rig && !ph
@@ -1396,7 +1398,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
    am=max(1.7*smoothstep(.5,1.,fr),smoothstep(.85,.5,bp.z)*smoothstep(1.,.7,normalize(nrm).y))*step(si.x,${ID.t0}.-.5)*smoothstep(1.1,1.4,bp.y+step(bp.z,-.6)*.55)*smoothstep(.12,.2,L)*smoothstep(-.9,.6,sin(u*5.-k*3.3+bp.x*2.));
    C*=1.-.09*am*pow(.5-.5*sin(ph_),2.5);N=normalize(N-R*mix(vec3(0.,.78,-.62),vec3(1.,0.,0.),step(.5,fr))*am*.29*cos(ph_));}`
        : ''
-   }${this.rig || lid ? '' : 'float bo=1.;if(rt.y<.3)for(int i=0;i<15;i++){vec3 d=uBl[i].xyz-rt;float q=uBl[i].w,l=dot(d,d);bo*=1.-.75*clamp(max(d.y,.05)*q*q/(l*sqrt(l))*1.1,0.,1.);}'}O=vec3(par.z*groundAO(rt,n)${this.rig || lid ? '' : '*bo'},mix(.90,1.,shade(rt+n*.16,.01,${ph ? '.19' : '.11'})),t);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+   }${this.rig || lid ? '' : 'float bo=1.;if(rt.y-uGY<.3)for(int i=0;i<15;i++){vec3 d=uBl[i].xyz-rt;float q=uBl[i].w,l=dot(d,d);bo*=1.-.75*clamp(max(d.y,.05)*q*q/(l*sqrt(l))*1.1,0.,1.);}'}O=vec3(par.z*groundAO(rt,n)${this.rig || lid ? '' : '*bo'},mix(.90,1.,shade(rt+n*.16,.01,${ph ? '.19' : '.11'})),t);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
         fragmentShader:
           LIT +
           `${ph ? EBT + 'varying vec3 F;' : ''}varying vec3 N,T,C,W,O,Q;float hh(float n){return fract(sin(n*91.7)*43758.5);}
@@ -4020,7 +4022,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
   const toW = (a) =>
       new V(...a)
         .applyQuaternion(RQ)
-        .add(new V(RT.x, 0, RT.z))
+        .add(new V(RT.x, life.root.g, RT.z))
         .toArray(),
     toL = (v) => new V(v.x - RT.x, v.y - RT.y, v.z - RT.z).applyQuaternion(RQ.clone().invert()).toArray();
   // ---------- being handled ----------
@@ -4120,6 +4122,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
   };
   feetC = new Feet(lay, { x: 0, y: 0, z: 0, yaw: 0, yr: 0 });
   const life = new Life({
+    say: (about) => onSay(about),
     feet: feetC,
     root: feetC.root,
     st,
@@ -4290,7 +4293,13 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       grip(w0, dt);
     }
     feetC.update(dt, st.name, st.ph, rate, st.name === 'walk', st.src === 'sleep' && st.k < 1);
-    Object.assign(RT, { x: life.root.x, y: life.root.y, z: life.root.z, yaw: life.root.yaw });
+    Object.assign(RT, { x: life.root.x, y: life.root.y + life.root.g, z: life.root.z, yaw: life.root.yaw });
+    // in a jump her fur has nothing to lie on until she is down
+    {
+      const hop = feetC.mv?.hop && feetC.mv,
+        low = hop ? Math.min(hop.g0, hop.g1) : life.root.g;
+      U.uGY.value = hop ? low : U.uGY.value + (low - U.uGY.value) * (1 - Math.exp(-dt * 16));
+    }
     tailYr += (-(RT.yaw - ry) / Math.max(dt, 0.001) - tailYr) * (1 - Math.exp(-dt * 4));
     const hp = wp[ID.head],
       lt = toy || eye,
@@ -4379,7 +4388,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       l[8] = 1;
     }
     {
-      sc.position.set(KEY[0] * 8 + RT.x, KEY[1] * 8 + 1.4, KEY[2] * 8 - 0.6 + RT.z);
+      sc.position.set(KEY[0] * 8 + RT.x, KEY[1] * 8 + 1.4 + RT.y, KEY[2] * 8 - 0.6 + RT.z);
       sc.updateMatrixWorld();
       U.uSM.value.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse);
     }
@@ -4388,7 +4397,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     BL.forEach((n, i) => {
       const p = wp[ID[n]],
         o = U.uBl.value[i];
-      o.set(p.x, Math.max(p.y, 0.08), p.z, o.w);
+      o.set(p.x, Math.max(p.y, 0.08 + U.uGY.value), p.z, o.w);
     });
     cat.updateMatrixWorld();
   }
@@ -4477,6 +4486,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     },
     act(n) {
       if (n === 'walk') {
+        if (life.den.hold(() => this.act(n))) return;
         life.plan([], 1);
         life.pose('walk');
       } else life.plan(ACTS[n] || [n], 1);
@@ -4494,6 +4504,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     setToy(p) {
       toy = p;
       life.way = null;
+      if (p && life.den.hold(() => {})) return;
       if (p && !['sit', 'crouch', 'stand'].includes(st.name))
         life.plan([st.name === 'sleep' ? 'sit' : 'crouch'], 1);
     },
@@ -4509,6 +4520,29 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     setPrey(p) {
       life.hunting = !!p;
       this.setToy(p);
+    },
+    // ---------- her furniture (den.js) ----------
+    /** the height of whatever is at (x, z) on the floor */
+    set ground(f) {
+      feetC.ground = f;
+    },
+    /** where her throne and her scratching post stand */
+    settle(places) {
+      life.den.places = places;
+    },
+    /** Off to her throne or her post, to use it. False if there is none. */
+    visit: (name) => life.den.go(name),
+    /** what she is sitting on, if not the floor */
+    get perch() {
+      return life.den.perch;
+    },
+    /** what she is on her way to, on, or using */
+    get bound() {
+      return life.den.goal;
+    },
+    /** how far she pulls the post over, per height squared */
+    get lean() {
+      return life.den.lean;
     },
     /** the act she is in the middle of and how far along, or null */
     get doing() {

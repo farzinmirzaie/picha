@@ -60,6 +60,7 @@ src/
                        # createPicha() in picha.js, typed by picha.d.ts
   three/stage.ts       # the scene around her for /majesty (theme colours, light,
                        # camera, touch, frame pacing); puts the parts together
+  three/follow.ts      # the camera going along to her throne and her post, and back
   three/room.ts        # her playroom: wall, floor + rug, furniture (LAYOUT)
   three/solid.ts       # Workshop (furniture from formulas, one mesh) + its shader
   three/toys.ts        # ball of yarn, red dot, treats; feather.ts is the feather
@@ -331,9 +332,26 @@ the client writes via the PIN-gated `save_push_subscription` /
   are one shader each, all furniture is one mesh. Furniture stands where `LAYOUT`
   in room.ts puts it; its shadows, taps and fading (when it is between the camera
   and her) follow from that. **Nothing may stand closer than 9 to the middle of
-  the rug**: her tail reaches 8.8 when she turns at the edge. Under the floor
+  the rug**: her tail reaches 8.8 when she turns at the edge.
+  The throne and the post stand at 11 to 12 because she needs a run-up; keep about 5
+  clear in front of them. Under the floor
   (paws view) the room is hidden and the plain disc is shown.
-- **Playing**: `stage.play(call | treat | ball | feather | laser)`. The page has
+- **She uses her furniture** (`picha/den.js`): `picha.visit('throne' | 'post')`,
+  from a tap, a chip, or rarely by herself. The two jumps are the timelines `UP`
+  and `DOWN` (same idea as the pounce); the scratching is `claw()`.
+  The scene tells her where things are (`picha.settle(places)`), so moving
+  `LAYOUT` is enough; changing the seat's size also means checking `ROOM`,
+  `TOUCH` and `fence()`, which keep all of her on the cushion.
+  - `picha.perch` = she is up there; `picha.bound` = what she is busy with (the
+    camera, `follow.ts`, reads it). Anything asked of her goes through
+    `den.hold()`, which lets her finish a jump and get down first. New ways of
+    asking her something must call it too, or she walks off through the air.
+  - **Heights come from one function**, `ground(x, z, y)` in room.ts: rug 0,
+    floorboards -0.1, foot of the post, cushion (only for something already above
+    the floor, `y > 0.8`). Every paw has its own `g`, her body the hind paws' `g`;
+    fur, contact shadows and the shadow camera follow through `uGY`.
+  - Reduced motion: she only walks over, and never goes by herself.
+- **Playing**: `stage.play(call | treat | ball | feather | laser | throne | post)`. The page has
   one row of play chips, which gives way to the layer chips while looking inside,
   so there are never more than two rows. Toys only report where they are; what she
   does about it is `life.js` (`play` for things in the air, `hunt` for things on

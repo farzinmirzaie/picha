@@ -2,7 +2,9 @@
 // Footfall: which paw is where, and how it gets to the next place.
 // Paws belong to the floor, not to the body. Each one stays exactly where it was put down until it takes a step.
 import { ss, mix, clamp } from './sculpt.js';
+import { hopPlan, hopAt } from './den.js';
 export const FT = ['hL', 'hR', 'fL', 'fR'];
+const wrap = (a) => a - 6.28319 * Math.round(a / 6.28319);
 const OFF = { hL: 0, fL: 0.75, hR: 0.5, fR: 0.25 },
   SW = 0.36; // lateral sequence: hind, then the front paw on the same side
 // one stride per paw, from lift-off (0) through landing (.36) to lift-off again. Read off Muybridge's cat, plate 716.
@@ -206,7 +208,12 @@ export class Feet {
     this.lay = lay;
     this.root = root;
     this.s = {};
-    for (const f of FT) this.s[f] = { x: 0, z: 0, y: 0, r: 0, mt: 0, tp: 0, sw: null };
+    for (const f of FT) this.s[f] = { x: 0, z: 0, y: 0, g: 0, r: 0, mt: 0, tp: 0, sw: null };
+    // y is height above the ground, g the height of the ground itself (rug, floorboards, cushion); the scene sets the function
+    this.ground = () => 0;
+    this.fence = (w) => w;
+    this.perched = () => false;
+    root.g = root.tilt = 0;
     this.mv = null;
     this.vx = this.vz = 0;
     this.ph = 0;
@@ -247,10 +254,12 @@ export class Feet {
   }
   step(f, to, t0, T, lift, r) {
     const o = this.s[f];
-    o.sw = { x: o.x, z: o.z, y: o.y, r0: o.r, to, t: -t0, T, lift, r: r ?? this.root.yaw };
+    o.sw = {
+      up: to[2] === undefined ? 0 : to[2] - this.ground(to[0], to[1]), x: o.x, z: o.z, y: o.y, r0: (r ?? this.root.yaw) + wrap(o.r - (r ?? this.root.yaw)), to, t: -t0, T, lift, r: r ?? this.root.yaw };
   }
   // change of position: decide where the body ends up so one pair of paws can stay put, then queue the steps the others need
   move(from, to, d, hurry) {
+    this.square?.(from, to);
     const r = this.root,
       L = this.lay(to),
       fly = {};
@@ -285,6 +294,11 @@ export class Feet {
         q = fit(PAIR.front);
       [r1.x, r1.z] = q;
     }
+    const rears = to === 'scratch',
+      goal = this.goal;
+    this.goal = null;
+    if (goal) Object.assign(r1, goal);
+    this.tame?.(r1, to);
     const list = [],
       walkd = from === 'sit' && to === 'lie' ? 1 : from === 'lie' && to === 'sit' ? 2 : 0,
       one = (from === 'sit' && to === 'stand') || (to === 'sit' && HIGH.includes(from));
@@ -294,9 +308,9 @@ export class Feet {
         ? ['hL', 'hR', 'fL', 'fR']
         : ['fL', 'fR', 'hL', 'hR'];
     const need = order.map((f) => {
-      const w = this.at(L[f], r1),
+      const w = rears && f[0] === 'f' ? this.rope(f) : this.fence(this.at(L[f], r1)),
         o = this.s[f],
-        D = Math.hypot(w[0] - o.x, w[1] - o.z);
+        D = Math.hypot(w[0] - o.x, w[1] - o.z, rears && f[0] === 'f' ? 1 : from === 'scratch' ? o.y : 0);
       if (fly[f]) {
         const V = Math.hypot(fly[f][0], fly[f][2]),
           T = clamp((2.2 * D) / Math.max(V, 0.5), 0.16, 0.34);
@@ -311,7 +325,9 @@ export class Feet {
               ? f[0] === 'f'
                 ? 2
                 : 1
-              : Math.min(2, Math.ceil(D / 0.62) || 1);
+              : rears || from === 'scratch'
+                ? 1
+                : Math.min(2, Math.ceil(D / 0.62) || 1);
       most = Math.max(most, n);
       return { f, w, D, n, x: o.x, z: o.z };
     });
@@ -320,7 +336,7 @@ export class Feet {
       for (const q of need)
         if (i < q.n) {
           const e = walkd === 1 && q.n === 2 && i === 0 ? 0.34 : (i + 1) / q.n;
-          list.push({ f: q.f, to: [mix(q.x, q.w[0], e), mix(q.z, q.w[1], e)], D: q.D / q.n });
+          list.push({ f: q.f, to: [mix(q.x, q.w[0], e), mix(q.z, q.w[1], e), q.w[2]], face: q.w[3], D: q.D / q.n });
         }
     const flat = ['sleep', 'lie', 'loaf', 'knead'],
       low = flat.includes(from) && flat.includes(to);
@@ -348,12 +364,29 @@ export class Feet {
         ...q,
         t: 0.02 + ((i * (span - T)) / Math.max(m - 1, 1)) * (m > 1 ? 1 : 0),
         T,
-        yaw: r1.yaw,
+        yaw: q.face ?? r1.yaw,
       })),
     };
+    if (rears || from === 'scratch') {
+      const c = { f: 0, h: 0 },
+        mv = this.mv;
+      if (!rears) {
+        mv.k0 = 0;
+        mv.k1 = 0.8;
+      }
+      if (goal) mv.w = [r.yaw, Math.atan2(Math.sin(goal.yaw - r.yaw), Math.cos(goal.yaw - r.yaw))];
+      for (const q of mv.list) {
+        const j = c[q.f[0]]++;
+        q.t = d * (q.f[0] === 'h' ? 0.02 + 0.2 * j : rears ? 0.24 + 0.13 * j : 0.03 + 0.07 * j) + (rears || q.f[0] === 'f' ? 0 : 0.35 * d);
+        q.T = q.f[0] === 'h' ? 0.26 : rears ? 0.44 : 0.5;
+        q.lift = q.f[0] === 'h' ? 0.08 : 0;
+      }
+    }
     if (one) {
       const up = to === 'stand',
-        mv = this.mv;
+        mv = this.mv,
+        // no room to step forward (the throne): the hind feet step back first
+        back = up && this.perched() && need.some((q) => q.f[0] === 'h' && q.D > 0.6);
       const c = { f: 0, h: 0 };
       mv.list.forEach((q, i) => {
         const p = q.f[0],
@@ -362,7 +395,11 @@ export class Feet {
           d *
           (sp > 0.3
             ? 0.02 + 0.17 * i
-            : up
+            : back
+              ? p === 'h'
+                ? 0.08 + 0.2 * j
+                : 0.5 + 0.16 * j
+              : up
               ? hurry
                 ? p === 'f'
                   ? 0.12 + 0.15 * j
@@ -400,6 +437,11 @@ export class Feet {
     if (sp > 0.3) this.mv.wait = 1;
     this.vx = this.vz = 0;
     return d;
+  }
+  /** onto something, or off it (den.js) */
+  hop(to, C) {
+    this.mv = hopPlan(this, to, C);
+    this.vx = this.vz = 0;
   }
   // The pounce: paws stay down until the legs have finished pushing, ride with the body through the air, and are given back to the floor one after another.
   leap(dx, dz) {
@@ -461,20 +503,49 @@ export class Feet {
     }
   }
   update(dt, name, ph, rate, walking, fromSleep) {
+    this.tread(dt, name, ph, rate, walking, fromSleep);
+    // what is underfoot: every paw rests at its own height, and her body follows the hind ones
+    const r = this.root,
+      m = { f: 0, h: 0 };
+    for (const f of FT) {
+      const o = this.s[f],
+        high = !this.mv?.hop && this.perched();
+      if (high) [o.x, o.z] = this.fence([o.x, o.z]);
+      const g = this.ground(o.x, o.z, high ? 9 : o.y + o.g);
+      if (!this.mv?.hop) {
+        o.g += (g - o.g) * (1 - Math.exp(-dt * (o.sw ? 14 : 34)));
+        if (o.sw) o.g = Math.max(o.g, g - o.y);
+      }
+      m[f[0]] += o.g / 2;
+    }
+    if (this.mv?.hop) r.tilt *= Math.exp(-dt * 8);
+    else {
+      const k = 1 - Math.exp(-dt * 7),
+        lean = name === 'scratch' ? 0 : (m.f - m.h) / 1.92;
+      r.g += (m.h - r.g) * k;
+      r.tilt += (lean - r.tilt) * k;
+    }
+  }
+  tread(dt, name, ph, rate, walking, fromSleep) {
     const T = name === 'sleep' || fromSleep ? 1 : 0;
     this.tuck = T ? Math.min(1, this.tuck + dt * 0.6) : 0;
     const r = this.root,
       m = this.mv;
     if (m) {
       if (m.wait) m.wait = 0;
-      else m.t += dt * (m.leap ? leapRate(m.t) : 1);
+      else m.t += dt * (m.hop ? m.hop.rate : m.leap ? leapRate(m.t) : 1);
       const k = m.k1 ? clamp((m.t / m.d - m.k0) / (m.k1 - m.k0)) : clamp(m.t / m.d);
-      if (m.leap) this.flight(m);
+      if (m.hop) hopAt(this, m);
+      else if (m.leap) this.flight(m);
       else {
         const e = k * k * (3 - 2 * k),
           h = k * (1 - k) * (1 - k) * m.d * (m.k1 ? m.k1 - m.k0 : 1);
         r.x = mix(m.x0, m.x1, e) + m.vx * h;
         r.z = mix(m.z0, m.z1, e) + m.vz * h;
+        if (m.w) {
+          r.yaw = m.w[0] + m.w[1] * e;
+          r.yr = 0;
+        }
       }
       for (const q of m.list)
         if (
@@ -586,7 +657,7 @@ export class Feet {
           busy++;
           continue;
         }
-        const w = this.at(L[f], { x: r.x, z: r.z, yaw: r.yaw + r.yr * 0.16 }),
+        const w = this.fence(this.at(L[f], { x: r.x, z: r.z, yaw: r.yaw + r.yr * 0.16 })),
           D = Math.hypot(w[0] - o.x, w[1] - o.z);
         if (D > wd) {
           wd = D;
@@ -599,7 +670,7 @@ export class Feet {
       const o = this.s[f],
         s = o.sw;
       if (!s || (s.gait && walking)) {
-        if (!s && !walking) {
+        if (!s && !walking && !m?.hop && !(f[0] === 'f' && (name === 'scratch' || (o.y > 0.5 && m)))) {
           o.mt *= Math.exp(-dt * 14);
           o.tp *= Math.exp(-dt * 14);
           o.y *= Math.exp(-dt * 18);
@@ -621,9 +692,11 @@ export class Feet {
         o.z = mix(s.z, s.to[1], a) + s.v[2] * b;
         o.y = Math.max(0, s.y * (1 - a) + clamp(s.v[1], -3, 2) * b);
       } else {
-        o.x = mix(s.x, s.to[0], e);
-        o.z = mix(s.z, s.to[1], e);
-        o.y = s.y * (1 - e) + u * s.lift;
+        // up and down the post the paw keeps close to the rope, out of the way of her own shoulder
+        const go = s.y > 2 ? ss(0.4, 1, k) : s.up > 2 ? ss(0, 0.6, k) : e;
+        o.x = mix(s.x, s.to[0], go);
+        o.z = mix(s.z, s.to[1], go);
+        o.y = mix(s.y, s.up, e) + u * s.lift;
       }
       o.r = mix(s.r0, s.r, e);
       {
@@ -633,9 +706,9 @@ export class Feet {
       }
       if (k === 1) {
         o.sw = null;
-        o.y = 0;
+        o.y = s.up || 0;
         const R = this.real[f];
-        if (f[0] === 'f' && m && R && this.pull[f] > 1.001 && Math.hypot(R[0] - o.x, R[1] - o.z) < 0.4) {
+        if (f[0] === 'f' && m && R && !s.up && this.pull[f] > 1.001 && Math.hypot(R[0] - o.x, R[1] - o.z) < 0.4) {
           o.x = R[0];
           o.z = R[1];
         }
