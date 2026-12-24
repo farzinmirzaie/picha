@@ -450,6 +450,12 @@ the client writes via the PIN-gated `save_push_subscription` /
 - **Free camera** (`look('free')`): every drag is the camera's, even on her; a single
   tap waits 270 ms in case it is a double tap. Limits are in camera.ts. Nothing may
   move the camera by itself in this view.
+- **Her tail goes up and hooks over at the end** when she stands or strolls (`tail` in the
+  poses: heading at root and end, then height at root and how far it bends by the end), is an
+  arch behind her at speed and low when she stalks (`carry()`). From her photos, as are the
+  leap (hind legs nearly straight, paws still down, body 20 degrees up at take-off: `LEAP` in
+  life.js with `GO`, `RY`, `AIR` in feet.js, change them together), the golden eyes and the
+  sleek back and flanks. Do not shorten the hair on top of her back: the skin shows as specks.
 - **Coat is pure white, no collar** (owner's call: yellow in her photos was
   medicine).
 - **Part names stay in anatomical English/Latin** in every locale; only the

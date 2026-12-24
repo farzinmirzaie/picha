@@ -100,6 +100,7 @@ export function carry(P, L, st, dt) {
   P.la *= 1 - 0.6 * r;
   P.er += 0.18 * r;
   P.dil = Math.max(P.dil || 0, 0.7 * r, 0.8 * low);
-  // carried low and level at speed, a little raised at a trot
-  P.tail = [P.tail[0], P.tail[1], P.tail[2] + 0.42 * t + 0.32 * r - 0.25 * low, P.tail[3] - 0.45 * t - 0.75 * r - 0.5 * low];
+  // up with a hook at the end when she strolls, over in an arch behind her at speed, low when she stalks
+  const T = P.tail;
+  P.tail = [T[0], T[1], mix(mix(T[2], 0.85, Math.max(t * 0.4, r)), -0.35, low), mix(mix(T[3], -1.1, Math.max(t * 0.4, r)), 0.4, low)];
 }

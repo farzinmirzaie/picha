@@ -835,7 +835,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       fd: [0, 0],
       hd: [0, 0],
       kn: 0.1,
-      tail: [0, 0.35, 1.9, -2.7],
+      tail: [0, 0.35, 2.0, -3.4],
       hp: 0.05,
       np: 0.34,
     },
@@ -1845,7 +1845,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         lq =
           mix(0.42, 0.53, ss(0.03, 0.3, ts)) *
           mix(0.65, 1, ss(0, 0.16, ts)) *
-          mix(1, 0.42, ss(0.68, 0.98, ts)) *
+          mix(1, 0.64, ss(0.72, 0.98, ts)) *
           (1 + 0.08 * Math.sin(ts * 17 + 1.3 * n[0] + 1.7 * n[1]) * ss(0.1, 0.35, ts));
       lt *= mix(1.12, 0.95, Math.max(nb, sd_, col_, thr));
       lt *= 1 + 0.1 * ss(1.9, 2.05, y) * ss(2.5, 2.3, y) * ss(0.9, 1.15, z) * ss(0.0, 0.4, n[2]);
@@ -1862,6 +1862,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           ss(0.8, 1.05, z) * ss(2.1, 1.85, y) * ss(1.1, 1.35, y) * ss(-0.15, 0.85, n[2]) * ss(1.95, 1.7, y);
       lt = mix(lt, 0.17, jw);
       lt = mix(lt, 0.33, vee * ss(0.4, 0.25, X));
+      // back and flanks are sleek: seen from the side her outline is one smooth line
+      lt *= 1 - 0.3 * ss(0.85, 0.35, zo) * ss(-1.75, -1.3, zo) * ss(1.2, 1.5, y) * ss(0.75, 0.2, n[1]);
       let len = w[0] * lh + w[1] * lt + w[2] * lf + w[3] * lb + w[4] * lq;
       const fh = norm([x - NOSE[0], hy - NOSE[1] - 0.12 * ss(2.6, 2.3, hy), (hz - NOSE[2]) * 1.1]);
       if (hy < 2.5) fh[1] -= 0.5 * ss(0.9, 0.5, hz);
@@ -3814,9 +3816,9 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
  if(uPhoto>.5){float lm=0.;float el=eyl(g);float ea=smoothstep(0.,1.,(1.045-el)/fwidth(el)+.5);if(ea<.02)discard;
   vec2 q=L.xy-uLook*.35*smoothstep(1.05,.55,el);q.x*=uSd;vec3 ph=texture2D(uIris,q*.5+.5).rgb;
   {vec2 o_=q-vec2(.01,.09);float rr_=length(o_),an_=atan(o_.y,o_.x);ph*=1.+.20*(ns(an_*24.)*.5+ns(an_*57.+rr_*5.)*.5-.5)*smoothstep(.22,.42,rr_)*smoothstep(.80,.55,rr_);}
-  ph*=1.42*mix(1.,.86+.34*ns(atan(q.y,q.x)*7.+3.),smoothstep(.55,.70,el)*smoothstep(.95,.80,el)*smoothstep(.2,-.3,q.y)); // the gold ring is uneven, like petals
+  ph*=vec3(2.2,1.76,1.6)*mix(1.,.86+.34*ns(atan(q.y,q.x)*7.+3.),smoothstep(.55,.70,el)*smoothstep(.95,.80,el)*smoothstep(.2,-.3,q.y)); // the gold ring is uneven, like petals
     ph*=mix(vec3(1.),vec3(.36,.24,.18),smoothstep(.86,1.0,el)*.85); // brown limbal ring
-  {vec2 pp=(q-vec2(-.005,.10));float w_=.268*mix(1.,1.70,uDil),h_=mix(.395,.46,uDil),t_=clamp(pp.y/h_,-1.,1.),hw=w_*mix(t_<0.?pow(max(0.,1.-pow(-t_,1.9)),.85):sqrt(1.-t_*t_),sqrt(1.-t_*t_),uDil),e_=(abs(pp.x)-hw)*.9;e_=max(e_,(abs(pp.y)-h_)*.9); // a pear: round on top, pointed below
+  {vec2 pp=(q-vec2(-.005,.10));float w_=.250*mix(1.,1.82,uDil),h_=mix(.395,.46,uDil),t_=clamp(pp.y/h_,-1.,1.),hw=w_*mix(t_<0.?pow(max(0.,1.-pow(-t_,1.9)),.85):sqrt(1.-t_*t_),sqrt(1.-t_*t_),uDil),e_=(abs(pp.x)-hw)*.9;e_=max(e_,(abs(pp.y)-h_)*.9); // a pear: round on top, pointed below
      ph=mix(ph,ph*vec3(.62,.76,.70),smoothstep(.20,.0,e_)*.8);ph=mix(ph,mix(vec3(.010,.011,.013),vec3(.030,.034,.042),smoothstep(-.25,.4,pp.y)),smoothstep(.018,-.018,e_));}
   // the upper lid throws a soft shade, deepest right under its edge
   {float dl=ar*.655-g.y;ph*=mix(.26,1.,smoothstep(-.02,.50,dl));ph*=mix(.72,1.,smoothstep(0.,.07,1.045-el));}
@@ -4680,7 +4682,8 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
         -clamp(
           Math.atan2(lt.y - hp.y - 0.3, Math.hypot(lt.x - hp.x, lt.z - hp.z)) + (toy ? 0 : ptr.y * 0.15),
           toy ? -0.75 : -0.3,
-          0.45,
+          // standing still, she looks all the way up at whoever stands over her
+          0.45 + 0.6 * (1 - ss(0, 0.4, st.walk)) * ss(0.75, 1, P.sh),
         ) *
           seen *
           0.7 +
@@ -4721,10 +4724,10 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     for (const u of eyeU) {
       u.uOpen.value = Math.min(P.ey, 1 - Math.max(bl, slow));
       u.uDil.value +=
-        (Math.max(P.dil || 0, 0.22) + U.uEve.value * 0.35 - u.uDil.value) * (1 - Math.exp(-dt * 6));
+        (Math.max(P.dil || 0, 0.12) + U.uEve.value * 0.35 - u.uDil.value) * (1 - Math.exp(-dt * 6));
       u.uLook.value.set(
         clamp((toy || mark ? ca - yaw : look.y / 0.8 - yaw) * 0.3 - u.uSd.value * 0.02, -0.2, 0.2) * seen + idle.gaze.x,
-        clamp(ptr.y * 0.06, -0.1, 0.1) + idle.gaze.y,
+        clamp(ptr.y * 0.06 + (toy || mark ? 0 : 0.12 * Math.max(0, -look.p - 0.32)), -0.1, 0.12) + idle.gaze.y,
       );
       u.uPupil.value = idle.pupil;
     }
