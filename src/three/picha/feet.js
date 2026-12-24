@@ -117,6 +117,8 @@ export const keyed = (k, t) => {
     (w - v) * h * sl(i + 1)
   );
 };
+// the same, with every corner rounded off over a tenth of a second: for bodies in flight, which cannot change speed at once
+export const eased = (k, t, w = 0.06) => (keyed(k, t - w) + 2 * keyed(k, t) + keyed(k, t + w)) / 4;
 const GO = [
   [0.1, 0],
   [0.22, 0.045],
@@ -432,10 +434,10 @@ export class Feet {
   }
   flight(m) {
     const r = this.root,
-      e = keyed(GO, m.t);
+      e = eased(GO, m.t);
     r.x = mix(m.x0, m.x1, e);
     r.z = mix(m.z0, m.z1, e);
-    r.y = keyed(RY, m.t) * mix(0.6, 1, m.k);
+    r.y = eased(RY, m.t) * mix(0.6, 1, m.k);
     for (const f of FT) {
       const q = m.A[f],
         o = this.s[f],

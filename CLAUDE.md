@@ -321,6 +321,10 @@ the client writes via the PIN-gated `save_push_subscription` /
   the jaw is open, 0..1), the `uSq` uniform (squeezed eyes, folded ears, whiskers)
   and `JAW` in `picha.js` (one hinge shared by skin, fur and the inside of the
   mouth). The mouth must stay hidden on the anatomy layers (`layerName`).
+- **`toy` is null when nobody plays** (picha.js and `life.toy`): check it before
+  reading anything off it. And after touching her mouth or paws, watch **every**
+  action once, not only the one you changed: they share shader code, and a wash
+  once lost its paw to the yawn.
 - **Her size is live**: the page passes the latest weight + measurements from
   the ledgers to `measure()`, so logging them resizes her on the next build.
 - **The playroom is all code** (no textures, no models): the wall and the floor

@@ -2,7 +2,7 @@
 // What she does with her time: poses, transitions, acts, and the purr.
 // What Picha does with her time. Poses stay plain numbers; acts are small movements layered on top of them.
 import { ss, mix, clamp } from './sculpt.js';
-import { keyed, leapRate } from './feet.js';
+import { keyed, eased, leapRate } from './feet.js';
 const Z6 = [0, 0, 0, 0, 0, 0];
 export const PD = {
   cu: 0,
@@ -290,7 +290,7 @@ const TIME = {
   walk: 0.4,
   stretch: 1.3,
   lie: 1.2,
-  crouch: 1.25,
+  crouch: 1.3,
   loaf: 1.3,
   knead: 1.3,
   sleep: 2.8,
@@ -536,12 +536,12 @@ export const STAGE = {
     },
   },
   stand: {
-    d: 1.75,
+    d: 1.85,
     t: {
       hipy: [0.12, 0.66],
-      hip: [0.05, 0.7],
-      sp: [0.14, 0.8],
-      sh: [0.02, 0.55],
+      hip: [0.05, 0.78],
+      sp: [0.1, 0.84],
+      sh: [0.02, 0.66],
       h: [0.2, 0.66],
       kn: [0.15, 0.6],
       f: [0.1, 0.6],
@@ -552,8 +552,8 @@ export const STAGE = {
       wrap: [0, 0.5],
     },
     g: (P, k) => {
-      P.np += 0.34 * bump(k, 0, 0.66);
-      P.sh -= 0.075 * bump(k, 0.02, 0.58);
+      P.np += 0.32 * bump(k, 0, 0.8);
+      P.sh -= 0.07 * bump(k, 0, 0.66);
       P.hip[1] += 0.045 * bump(k, 0.48, 0.9);
     },
   },
@@ -683,6 +683,46 @@ const YAWN = {
     [3.38, 1],
     [3.5, 0.9],
     [3.68, 0],
+  ],
+};
+// one wipe of the paw, in her head's own space: up past the cheek, over the ear, down across the eye to the lips
+const WIPE = {
+  x: [
+    [0, -0.12],
+    [0.28, -0.52],
+    [0.46, -0.5],
+    [0.7, -0.36],
+    [1, -0.12],
+  ],
+  y: [
+    [0, 2.12],
+    [0.28, 2.8],
+    [0.46, 3.16],
+    [0.7, 2.82],
+    [1, 2.12],
+  ],
+  z: [
+    [0, 1.05],
+    [0.28, 0.76],
+    [0.46, 0.5],
+    [0.7, 0.8],
+    [1, 1.05],
+  ],
+  m: [
+    [0, -0.7],
+    [0.46, -0.4],
+    [1, -0.7],
+  ],
+  u: [
+    [0, 0],
+    [0.46, 1],
+    [1, 0],
+  ],
+  e: [
+    [0.3, 0],
+    [0.5, 0.9],
+    [0.62, 1],
+    [0.8, 0],
   ],
 };
 const yawnFace = (P, t, h, a) => {
@@ -1007,7 +1047,12 @@ export class Life {
       }
       return;
     }
-    if (settled && this.toyT > 0.9 && (d > 4.3 || (w > 1.3 && d > 1.6)) && Math.hypot(this.toy.x, this.toy.z - 0.6) < 4.6) {
+    if (
+      settled &&
+      this.toyT > 0.9 &&
+      (d > 4.3 || (w > 1.3 && d > 1.6)) &&
+      Math.hypot(this.toy.x, this.toy.z - 0.6) < 4.6
+    ) {
       this.toyT = 0;
       this.way = [this.toy.x, this.toy.z];
       this.wt = 0;
@@ -1143,7 +1188,7 @@ export class Life {
         }
         case 'pounce': {
           const q = ss(-0.02, 0.17, a.t) * (1 - ss(0.98, 1.22, a.t)),
-            g = (n) => keyed(LEAP[n], a.t),
+            g = (n) => eased(LEAP[n], a.t),
             m = (v, n) => mix(v, g(n), q);
           P.dil = 1;
           P.er += 0.3 * (1 - ss(0.9, 1.2, a.t));
@@ -1170,25 +1215,36 @@ export class Life {
           this.nibble(P, a);
           break;
         case 'groom': {
+          // licks a paw in small nods, then draws it down over the ear and eye, twice
           const e = pulse(a.t, 0, 1.0, a.d - 1.1, a.d),
             c = Math.max(0, a.t - 0.8) % 5.8,
-            W = pulse(c, 2.9, 3.5, 5.2, 5.8),
+            W = pulse(c, 2.75, 3.25, 5.3, 5.75),
             h = this.headPt,
-            b = Math.sin(a.t * 10.5),
-            lk = pulse(c, 0.1, 0.5, 2.7, 3.0) * (1 - W),
-            u = 0.5 + 0.5 * Math.cos(((c - 3.5) / 0.85) * Math.PI);
-          P.hp += mix(0.5 + b * 0.1 * lk, 0.44 - 0.1 * u, W) * e;
-          P.hy -= mix(0.22, 0.3, W) * e;
-          P.hr += mix(0.08, 0.34 + 0.08 * u, W) * e;
+            w = a.t * 11.5 + 0.7 * Math.sin(a.t * 1.7),
+            b = Math.sin(w),
+            lk = pulse(c, 0.1, 0.5, 2.4, 2.75),
+            f = (Math.max(0, c - 2.95) / 1.3) % 1,
+            g = (n) => keyed(WIPE[n], f),
+            u = g('u');
+          P.hp += mix(0.5 + b * 0.055 * lk, 0.42 + 0.1 * u, W) * e;
+          P.hy -= mix(0.2, 0.26, W) * e;
+          P.hr += mix(0.1 + 0.02 * Math.sin(a.t * 1.3), 0.3 + 0.16 * u, W) * e;
           P.np += 0.12 * e;
           P.la *= 1 - e;
-          P.ey = Math.min(P.ey, 1 - mix(0.62, 0.93, W) * e);
-          P.er += 0.35 * u * W * e;
+          P.ey = Math.min(P.ey, 1 - mix(0.68 + 0.08 * Math.sin(a.t * 0.9), 0.95, W) * e);
+          P.ep = g('e') * W * e;
           P.ro += 0.03 * e;
-          P.tg = Math.max(0, b) * lk * e;
-          const A = h(-0.06, 2.165 - b * 0.02 * lk, 1.0),
-            B = h(mix(-0.2, -0.46, u), mix(2.28, 2.84, u), mix(0.98, 0.52, u));
-          reach.R = { p: A.map((v, i) => mix(v, B[i], W)), k: e, m: mix(-1.05, -0.9, W), t: 0.15 };
+          P.tj = 0.035;
+          P.tg = Math.max(0, Math.sin(w - 1.1)) * lk * e;
+          const A = h(-0.06, 2.1 + b * 0.035 * lk, 1.02),
+            B = h(g('x'), g('y'), g('z'));
+          reach.R = {
+            p: A.map((v, i) => mix(v, B[i], W)),
+            k: e,
+            m: mix(-0.75, g('m'), W),
+            t: mix(0.45, 0.85, W),
+            y: mix(0.6, 0.9, W),
+          };
           break;
         }
       }
@@ -1215,7 +1271,9 @@ export class Life {
       P.la *= 1 - 0.6 * L;
     }
     // under the chin: she stretches into it (picha.chin)
-    this.chinK = (this.chinK || 0) + ((this.chin && z === 'head' ? L : 0) - (this.chinK || 0)) * (1 - Math.exp(-o.dt * 4));
+    this.chinK =
+      (this.chinK || 0) +
+      ((this.chin && z === 'head' ? L : 0) - (this.chinK || 0)) * (1 - Math.exp(-o.dt * 4));
     if (this.chinK > 0.01) {
       P.hp -= 0.34 * this.chinK;
       P.np -= 0.1 * this.chinK;
