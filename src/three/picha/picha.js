@@ -2254,9 +2254,9 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   const EAR = (() => {
     // the rim in one line: up the inner edge, round the soft tip, down the outer edge
     const RM = [
-        [0.27, 2.88, 0.43],
-        [0.252, 3.05, 0.466],
-        [0.3, 3.183, 0.476],
+        [0.285, 2.85, 0.4],
+        [0.276, 3.05, 0.446],
+        [0.31, 3.183, 0.466],
         [0.408, 3.3, 0.442],
         [0.52, 3.412, 0.4],
         [0.625, 3.466, 0.342],
@@ -2264,10 +2264,14 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         [0.69, 3.32, 0.258],
         [0.688, 3.21, 0.222],
         [0.666, 3.096, 0.192],
-        [0.632, 2.978, 0.17],
-        [0.595, 2.862, 0.152],
-        [0.539, 2.741, 0.137],
-      ],
+        [0.634, 2.978, 0.175],
+        [0.592, 2.856, 0.186],
+        [0.505, 2.735, 0.236],
+      ].map(([x, y, z]) => {
+        // a sixth shorter than the first photos suggested: measured in her video, from five camera positions
+        const t = clamp((y - 2.86) / 0.606);
+        return [x + 0.015 * t, y - 0.115 * t, z + 0.045 * t];
+      }),
       rm = (u) => {
         const i = Math.min(11, u | 0),
           t = u - i,
@@ -2308,11 +2312,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       row = nu * 2;
     for (const sd of [1, -1]) {
       const b0 = p.length / 3,
-        add = (q, k, s, v) => {
+        add = (q, k, s, v, fold = 0) => {
           p.push(sd * q[0], q[1], q[2]);
           nn.push(0, 0, k > 1 ? 1 : -1);
           c.push(1, 1, 1, 0);
-          K.push([k, s, v]);
+          K.push([k, s, v, fold]);
         },
         tri = (a, b, d) => (sd > 0 ? ix.push(a, b, d) : ix.push(a, d, b));
       for (let i = 0; i <= nv; i++)
@@ -2334,7 +2338,12 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         for (let j = 0; j <= nu; j++) {
           const q = pt(j / nu, 0, 0),
             w = Math.sin((Math.PI * j) / nu);
-          add([q[0] - 0.01 * r * w, q[1] - 0.08 * r, q[2] - 0.03 * r * w], 1, j / nu, -0.1 * r);
+          add(
+            [mix(q[0], 0.42, 0.2 * r) - 0.01 * r * w, q[1] - 0.08 * r, mix(q[2], 0.3, 0.2 * r) - 0.03 * r * w],
+            1,
+            j / nu,
+            -0.1 * r,
+          );
           if (j) {
             tri(o + j - 1, o + j, b + j - 1);
             tri(o + j, b + j, b + j - 1);
@@ -2367,6 +2376,32 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
               e = g(r, j);
             tri(a, d, b);
             tri(b, d, e);
+          }
+        }
+      // the little pocket at the foot of the outer edge, where the rim splits in two
+      const c0 = p.length / 3,
+        rows = 12,
+        across = 5;
+      for (let i = 0; i <= rows; i++)
+        for (let j = 0; j <= across; j++) {
+          const a = i / rows,
+            v = mix(0.36, 0.015, a),
+            w = j / across,
+            q = pt(1, v, 0),
+            g = Math.sin(Math.PI * Math.pow(a, 0.8)) * 0.06,
+            h = Math.sin(Math.PI * w * 0.62);
+          add(
+            [q[0] + g * w * 0.55, q[1] - g * w * 0.25, q[2] - g * (h * 0.9 - w * 0.75)],
+            2,
+            mix(0.93, 1, w),
+            mix(0.3, 0.13, a),
+            2,
+          );
+          if (i && j) {
+            const e = c0 + i * (across + 1) + j,
+              u = e - across - 1;
+            tri(u - 1, e - 1, u);
+            tri(u, e - 1, e);
           }
         }
     }
@@ -2499,6 +2534,12 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           ss(0.5, 0.2, hz - 0.5 * Math.max(0, 2.42 - hy)) *
           ss(2.18, 2.42, hy),
       ];
+    };
+    // between eye and ear her hair is so thin that the lilac skin shows
+    const temple = (X, y, z) => {
+      const u = clamp(((X - 0.27) * 0.12 + (y - 2.8) * 0.09 - (z - 0.62) * 0.3) / 0.1125),
+        d = Math.hypot(X - 0.27 - 0.12 * u, y - 2.8 - 0.09 * u, z - 0.62 + 0.3 * u);
+      return Math.exp(-((d / mix(0.075, 0.12, u)) ** 2));
     };
     const sideF = (hy, hz) => {
         const a = hy - 2.38,
@@ -2753,7 +2794,9 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           z +=
             f *
             (0.03 * Math.exp(-(((hy - 2.36) / 0.1) ** 2)) * ss(0.26, 0.05, X) -
-              0.012 * Math.exp(-(((hy - 2.56) / 0.05) ** 2)) * ss(0.17, 0.05, X));
+              0.012 * Math.exp(-(((hy - 2.56) / 0.05) ** 2)) * ss(0.17, 0.05, X) +
+              // seen half from the side it hides the far eye
+              0.032 * Math.exp(-(((hy - 2.6) / 0.12) ** 2)) * ss(0.13, 0.03, X));
         }
         {
           // a deep round chin under the lip
@@ -3071,10 +3114,10 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             e * r * ss(2.8, 3.12, hy + X * 0.1),
           );
       if (EAR.k(i)) {
-        const [k, s, v] = EAR.K[i - EAR.n0],
+        const [k, s, v, fold] = EAR.K[i - EAR.n0],
           q = Math.sin(Math.PI * s);
         // the ear paints itself from where on it a point lies: inside x = s - 2, back x = s - 4
-        uv.set([s - k * -2 - 6, v, 0], i * 3);
+        uv.set([s - k * -2 - 6, v + fold, 0], i * 3);
         for (let j = 0; j < 3; j++)
           cl[i * 3 + j] = mix(
             [0.9, 0.735, 0.73][j],
@@ -3174,7 +3217,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   vec3 earC(float x,float v,vec3 c){float b=step(x,-2.5),s=x+(b>.5?4.:2.),q=sin(3.14159*s),wd=mix(1.,.0,smoothstep(.45,1.,v)*.55);vec2 p=vec2((s-.5)*wd*4.,v*4.6);p+=.35*vec2(eN(p*1.7),eN(p*1.7+9.))-.17;
    float vn=eV(p*vec2(1.7,1.1)+3.,.03)*.55*eN(p*1.3+4.)+eV(p*3.7+17.,.05)*.45*eN(p*2.+8.)+eV(p*7.+5.,.07)*.3,rl=exp(-pow((q-.42)/.09,2.))*smoothstep(.25,.6,v)*step(.5,s);
    if(b>.5)return c*mix(1.05,1.18,smoothstep(.0,.4,v))*(1.-vec3(.05,.13,.10)*min(1.,vn*.8+rl)*smoothstep(.2,.6,v)*smoothstep(.0,.3,q));
-   float dp=smoothstep(.5,.0,v)*pow(q,.8);vec3 k=mix(vec3(.92,.575,.52),vec3(.44,.16,.155),dp);k*=(1.24-.44*smoothstep(.45,.95,s))*vec3(1.,.96,.97)*(.94+.14*eN(p*3.));k=mix(k,vec3(.90,.69,.65),smoothstep(.5,.0,q)*.7);k*=1.-vec3(.12,.27,.25)*min(1.,vn*1.3+rl*.8);
+   float dp=smoothstep(.5,.0,v)*pow(q,.8);vec3 k=mix(vec3(.92,.575,.52),vec3(.36,.11,.115),dp);k*=(1.24-.44*smoothstep(.45,.95,s))*vec3(1.,.96,.97)*(.94+.14*eN(p*3.));k=mix(k,vec3(.90,.69,.65),smoothstep(.5,.0,q)*.7);k*=1.-vec3(.12,.27,.25)*min(1.,vn*1.3+rl*.8);
    k*=mix(.5,1.,smoothstep(-.2,.12,v));
    return mix(k,vec3(.95,.88,.86),max(smoothstep(.12,.0,q),smoothstep(.34,.04,s)*smoothstep(.55,.1,v)*.75));}
   `;
@@ -3190,7 +3233,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         SHD +
         EBT +
         EARC +
-        `varying vec3 N,C,W,F,Q;void main(){gF=F.z;vec3 v=normalize(cameraPosition-W),n=normalize(N);if(!gl_FrontFacing&&F.z<.6&&dot(n,v)<0.)n=-n;vec3 pc=face(F.xy);pc=mix(vec3(dot(pc,vec3(.3,.6,.1))),pc,.86);vec3 c=mix(C*mix(.92,1.,smoothstep(2.0,2.2,Q.z)*smoothstep(.30,.16,abs(Q.x))),pc,F.z);if(F.x<-.9){c=earC(F.x,F.y,c);}float s=mix(shade(W+n*.10,.012,.17),1.,F.z*.82);{vec2 e=(vec2(F.x*1019.,(1.-F.y)*1359.)-vec2(611.,619.))/60.3;e.y=-e.y;float el=eyl(vec2(.874*e.x+.486*e.y,-.486*e.x+.874*e.y));{float in_=smoothstep(.35,-.75,e.x);c=mix(c,mix(vec3(.30,.235,.235),vec3(.15,.102,.106),in_),smoothstep(1.08,.98,el)*F.z*smoothstep(.80,.90,uLid));c=mix(c,vec3(.075,.045,.044),smoothstep(1.02,.86,el)*F.z*smoothstep(.80,.90,uLid));}}gl_FragColor=vec4(light(c,n,v,groundAO(W,n),s),1.);
+        `// skin that shows through: the temples, the tear corners, the bridge of her nose
+  vec3 bareS(vec3 h){h.x=abs(h.x);vec3 a=vec3(.27,2.80,.62),b=vec3(.12,.09,-.30);float u=clamp(dot(h-a,b)/dot(b,b),0.,1.),d=length(h-a-b*u)/mix(.075,.12,u);
+   vec3 k=mix(vec3(1.),vec3(.82,.61,.67),.9*exp(-d*d));vec2 e=(h.xy-vec2(.134,2.566))/vec2(.033,.044);k*=mix(vec3(1.),vec3(.74,.53,.60),.9*exp(-dot(e,e))*smoothstep(.55,.7,h.z));
+   k*=mix(vec3(1.),vec3(.97,.93,.95),smoothstep(.13,.06,h.x)*smoothstep(2.40,2.45,h.y)*smoothstep(2.64,2.52,h.y)*smoothstep(.6,.75,h.z));return k;}
+  varying vec3 N,C,W,F,Q;void main(){gF=F.z;vec3 v=normalize(cameraPosition-W),n=normalize(N);if(!gl_FrontFacing&&F.z<.6&&dot(n,v)<0.)n=-n;vec3 pc=face(F.xy);pc=mix(vec3(dot(pc,vec3(.3,.6,.1))),pc,.86);vec3 c=mix(C*mix(.92,1.,smoothstep(2.0,2.2,Q.z)*smoothstep(.30,.16,abs(Q.x))),pc,F.z);if(F.x<-.9){c=earC(F.x,F.y>1.5?F.y-2.:F.y,c);if(F.y>1.5&&!gl_FrontFacing)c=vec3(.89,.85,.845);}else c*=bareS(Q-vec3(0.,.62,1.55));float s=mix(shade(W+n*.10,.012,.17),1.,F.z*.82);{vec2 e=(vec2(F.x*1019.,(1.-F.y)*1359.)-vec2(611.,619.))/60.3;e.y=-e.y;float el=eyl(vec2(.874*e.x+.486*e.y,-.486*e.x+.874*e.y));{float in_=smoothstep(.35,-.75,e.x);c=mix(c,mix(vec3(.30,.235,.235),vec3(.15,.102,.106),in_),smoothstep(1.08,.98,el)*F.z*smoothstep(.80,.90,uLid));c=mix(c,vec3(.075,.045,.044),smoothstep(1.02,.86,el)*F.z*smoothstep(.80,.90,uLid));}}gl_FragColor=vec4(light(c,n,v,groundAO(W,n),s),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }`,
@@ -3356,7 +3403,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           ek > 1
             ? 0.03
             : mix(
-                mix(0.19, 0.11, ss(-0.1, 0.2, ev + (R() - 0.5) * 0.1)) * (es > 0.5 && ev > 0 ? 0.6 : 1),
+                mix(0.19, 0.11, ss(-0.1, 0.2, ev + (R() - 0.5) * 0.1)) * (es > 0.5 && ev > 0.15 ? 0.6 : 1),
                 0.05,
                 Math.max(ss(0.1, 0.42, ev + (R() - 0.5) * 0.12), ss(0.3, 0.38, Math.abs(es - 0.5))),
               );
@@ -3394,6 +3441,24 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         0.36 + 0.12 * ss(0.4, 0.1, hz) - 0.18 * ss(0.35, 0.55, hz) + 0.12 * lowNoise(x, y, z, 13)[1],
         jb,
       );
+      const tp = ek ? 0 : temple(Math.abs(x) - HO[0], y - HO[1], z - HO[2]);
+      // the same lilac as in the shader of the skin (bareS), fainter
+      const dc = Math.exp(-(((X - 0.134) / 0.033) ** 2) - ((hy - 2.566) / 0.044) ** 2) * ss(0.55, 0.7, hz) * (1 - ear),
+        bg = ss(0.13, 0.06, X) * ss(2.4, 2.45, hy) * ss(2.64, 2.52, hy) * ss(0.6, 0.75, hz) * (1 - ear),
+        lil = [
+          1 - 0.05 * tp - 0.24 * dc - 0.03 * bg,
+          1 - 0.13 * tp - 0.44 * dc - 0.07 * bg,
+          1 - 0.1 * tp - 0.37 * dc - 0.05 * bg,
+        ];
+      if (R() < 0.35 * tp || dc > 0.3) return;
+      len = mix(len, 0.12, 0.8 * tp);
+      const fw_ =
+        Math.exp(-(((z - HO[2] + 0.02 + 0.56 * (2.74 - (y - HO[1]))) / 0.15) ** 2)) *
+        ss(2.9, 2.74, y - HO[1]) *
+        ss(2.05, 2.3, y - HO[1]) *
+        ss(0.16, 0.3, Math.abs(x)) *
+        (1 - ear);
+      len = mix(len, 0.33, 0.9 * fw_);
       len *= 0.55 + R() * 0.8;
       let f = norm([
         hx * 1.0,
@@ -3490,7 +3555,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         n = Fr.n,
         wh = (1 - fw * (1 - cq)) * (1 - ear);
       br =
-        (0.96 + R() * 0.1) *
+        (0.96 + R() * 0.1 + 0.14 * fw_) *
         mix(1, 0.92, clamp(Math.sqrt(bd) / 0.115 / 0.75) * lk) *
         (1 - 0.09 * Lk * ss(0.35, 0.95, Math.sqrt(K4.b) / 0.125)) *
         (1 - 0.2 * cr - 0.22 * cr ** 6) *
@@ -3519,12 +3584,22 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             d0[i] += r_[i] * 0.5 * pl;
             d1[i] += (r_[i] * 0.9 + ((e[i] - k * nn[i]) * 0.9) / len + nn[i] * 0.12) * pl;
           }
-          br *= 1 - pl * (0.12 * clamp(Math.sqrt(b5) / 0.052) + 0.1 * ((h5 * 31.3) % 1) - 0.06);
+          br *= 1 - pl * (0.2 * clamp(Math.sqrt(b5) / 0.052) + 0.13 * ((h5 * 31.3) % 1) - 0.09);
         }
       }
       // behind and between the ears it is short and ruffled, and lies out over the backs of the ears
       const rz = 0.45 * ss(2.66, 2.86, hy) * ss(0.42, 0.2, hz) * (1 - ear) * (1 - lf_);
       if (rz > 0) br *= ruffle(d0, d1, rz, wk, sd, X, hz, nn, no, lowNoise(x, y, z, 19));
+      // cheek and nape are one mass: long tufts lie over the furrow that runs from the foot of the ear down between them
+      if (fw_ > 0)
+        for (let i = 0; i < 3; i++) {
+          d0[i] = mix(d0[i], [sd * 1.0, -0.25, -0.3][i] + no[i] * 0.35 + (R() - 0.5) * 0.4, 0.85 * fw_);
+          d1[i] = mix(
+            d1[i],
+            [sd * 0.3, -0.75, -0.65][i] + K4.sv[i] * (K4.h1 - 0.5) * 0.8 + no[i] * 0.3 + (R() - 0.5) * 0.35,
+            0.85 * fw_,
+          );
+        }
       if (lf_ > 0)
         for (let i = 0; i < 3; i++) {
           d0[i] = mix(d0[i], [sd * 0.35, 0.8, 0.55][i] + (R() - 0.5) * 0.5 + no[i] * 0.3, 0.9 * lf_);
@@ -3566,7 +3641,10 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       MP.set([a, b, d, u, v], n * 5);
       Fr.add(
         [x, y, z],
-        kn > 0
+        fw_ > 0.02 && fw_ > kn
+          ? // they stand clear of the furrow, so they take the light of the cheek in front of them
+            norm([mix(nn[0], sd * 0.8, fw_), mix(nn[1], 0.5, fw_), mix(nn[2], 0.65, fw_)])
+          : kn > 0
           ? norm([mix(nn[0], hx * 1.2, kn), mix(nn[1], 0.45, kn), mix(nn[2], 1, kn)])
           : rnd > 0
             ? norm(rq.map((q, i) => mix(nn[i], q, rnd)))
@@ -3581,6 +3659,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           (hz > 0.4 ? mix(0.35, 1, ss(1.2, 3.2, ed)) : 1) *
           clamp(Math.sqrt(216000 / COUNT), 1, 1.4) *
           (0.7 + 0.6 * R()) *
+          (1 - 0.68 * tp) *
           (ek ? mix(1, 0.55, ss(0.1, 0.4, ev)) : 1),
         // soft shade her own shape throws: under the muzzle and jaw, in the whisker crease, beside the bridge of the nose
         clamp(
@@ -3600,7 +3679,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         (1 - Lk * (0.11 + 0.06 * cq) * K4.pt) * (1 - 0.28 * cr),
         { si: bsi, sw: bsw, mu: bmu, i: vi },
         [0, 1, 2].map(
-          (k) => mix(g(cl, 3, k), [0.9, 0.893, 0.884][k], ek ? mix(1, 0.2, ss(0.02, 0.4, ev)) : wh) * br,
+          (k) => mix(g(cl, 3, k), [0.9, 0.893, 0.884][k], ek ? mix(1, 0.2, ss(0.02, 0.4, ev)) : wh) * br * lil[k],
         ),
       );
     };
@@ -3608,7 +3687,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       if (c % 256 === 0) await breathe();
       grow();
     }
-    const WN = 1426,
+    const WN = 2000,
       Fw = new Fur(WN, true),
       wh_ = { uv: new Float32Array(WN * 4), fw: new Float32Array(WN), jq: new Float32Array(WN * 4) },
       wi = new Uint32Array(WN * 2),
@@ -3666,7 +3745,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         },
         u = () => R() - 0.5;
       // long fine hairs rise from the inner edge, sweep over the opening and sink again before the outer rim
-      hair(A, 300, (s, v, e, g) => {
+      hair(A, 480, (s, v, e, g) => {
         const q = R();
         return [
           [
@@ -3675,15 +3754,15 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             0.42 + u() * 0.3,
           ],
           [s * (1.1 + u() * 0.2), -0.12 + g * 0.25 + u() * 0.6, -0.5 + u() * 0.3],
-          mix(0.7, 0.3, ss(0.12, 0.42, v)) * (0.3 + 0.7 * q),
-          0.0008,
+          mix(0.62, 0.3, ss(0.12, 0.42, v)) * (0.3 + 0.7 * q),
+          0.0011,
         ];
       });
-      hair(B, 170, (s, v, e, g) => [
+      hair(B, 420, (s, v, e, g) => [
         [s * (0.4 + g * 0.2 + u() * 0.4), 1, 0.55 + u() * 0.3],
         [s * (1.1 + u() * 0.3), -0.1 + g * 0.3 + u() * 0.5, -0.3 + u() * 0.4],
-        0.42 * (0.35 + R() * 0.8),
-        0.0005,
+        0.45 * (0.35 + R() * 0.8),
+        0.0014,
       ]);
       // two loose tufts stand out sideways at the outer foot
       hair(O_, 30, (s, v, e, g) => [
@@ -3693,11 +3772,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         0.0005,
       ]);
       // short fur folds over the foot of the inner edge, so the ear grows out of the crown
-      hair(D, 130, (s) => [
+      hair(D, 260, (s) => [
         [s * (u() * 0.8 - 0.25), 0.55 + u() * 0.4, 0.7],
         [s * (0.1 + u() * 0.9), 0.55 + u() * 0.4, 0.1 + u() * 0.5],
-        0.04 + R() * 0.06,
-        0.0008,
+        0.05 + R() * 0.07,
+        0.0011,
       ]);
       hair(LP_, 80, (s) => [
         [s * (0.4 + u() * 0.6), 0.9 + u() * 0.4, 0.45 + u() * 0.3],
@@ -3810,13 +3889,14 @@ float h(float n){return fract(sin(n)*43758.5);}float ns(float x){float i=floor(x
 float soft(vec3 r,vec3 d,vec3 u,vec2 s){vec3 x=normalize(cross(u,d)),y=cross(d,x);float k=dot(r,d);if(k<=0.)return 0.;vec2 q=abs(vec2(dot(r,x),dot(r,y))/k)-s;return smoothstep(.05,-.03,max(q.x,q.y));}
 void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=uSd; // +x = outer corner
  // lids traced from her photo: an ellipse tilted twenty degrees, with a tear duct at the low inner end
- vec2 g=mat2(.874,-.486,.486,.874)*p;float a=clamp(g.x/.788,-1.,1.),ar=sqrt(max(0.,1.-a*a)),up=min(ar*.634,ar*mix(-.30,.634,uOpen)-(a*1.85-.44)*ar*uOpen*(1.-uOpen)),lo=-ar*(mix(.36,.634,uOpen)-.42*uOpen*(1.-uOpen));
+ vec2 g=mat2(.874,-.486,.486,.874)*p;float a=clamp(g.x/.788,-1.,1.),ar=sqrt(max(0.,1.-a*a)),ch=-.62*uOpen*(1.-uOpen)*.5*(a+sqrt(a*a+.04)),up=min(ar*.634,ch+ar*(-.30+.934*pow(uOpen,.62))-(a*.45-.05)*ar*uOpen*(1.-uOpen)),lo=max(-ar*.634,ch-ar*(mix(.36,.634,uOpen)-.42*uOpen*(1.-uOpen))); // as the lids sink the outer corner comes down with them
+
  float ins=min(up-g.y,g.y-lo);float duct=.058-length((p-vec2(-.70,-.52))*vec2(1.25,.72));if(uOpen>.4)ins=max(ins,duct);else duct=-1.;
 
  if(uPhoto>.5){float lm=0.;float el=eyl(g);float ea=smoothstep(0.,1.,(1.045-el)/fwidth(el)+.5);if(ea<.02)discard;
   vec2 q=L.xy-uLook*.35*smoothstep(1.05,.55,el);q.x*=uSd;vec3 ph=texture2D(uIris,q*.5+.5).rgb;
   {vec2 o_=q-vec2(.01,.09);float rr_=length(o_),an_=atan(o_.y,o_.x);ph*=1.+.20*(ns(an_*24.)*.5+ns(an_*57.+rr_*5.)*.5-.5)*smoothstep(.22,.42,rr_)*smoothstep(.80,.55,rr_);}
-  ph*=vec3(2.2,1.76,1.6)*mix(1.,.86+.34*ns(atan(q.y,q.x)*7.+3.),smoothstep(.55,.70,el)*smoothstep(.95,.80,el)*smoothstep(.2,-.3,q.y)); // the gold ring is uneven, like petals
+  ph*=vec3(2.12,1.82,1.55)*mix(1.,.86+.34*ns(atan(q.y,q.x)*7.+3.),smoothstep(.55,.70,el)*smoothstep(.95,.80,el)*smoothstep(.2,-.3,q.y)); // the gold ring is uneven, like petals
     ph*=mix(vec3(1.),vec3(.36,.24,.18),smoothstep(.86,1.0,el)*.85); // brown limbal ring
   {vec2 pp=(q-vec2(-.005,.10));float w_=.250*mix(1.,1.82,uDil),h_=mix(.395,.46,uDil),t_=clamp(pp.y/h_,-1.,1.),hw=w_*mix(t_<0.?pow(max(0.,1.-pow(-t_,1.9)),.85):sqrt(1.-t_*t_),sqrt(1.-t_*t_),uDil),e_=(abs(pp.x)-hw)*.9;e_=max(e_,(abs(pp.y)-h_)*.9); // a pear: round on top, pointed below
      ph=mix(ph,ph*vec3(.62,.76,.70),smoothstep(.20,.0,e_)*.8);ph=mix(ph,mix(vec3(.010,.011,.013),vec3(.030,.034,.042),smoothstep(-.25,.4,pp.y)),smoothstep(.018,-.018,e_));}
@@ -3826,7 +3906,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
    float te=smoothstep(.10,.03,abs(el-.965))*smoothstep(-.25,-.55,g.y);ph+=te*.05*ns(a*22.);}
     ph*=mix(.45,1.,smoothstep(.0,.55,normalize(E).z)); // seen from the side the iris goes dark
     // liner: hair thin, darkest at the inner corner
-  ph=mix(ph,mix(mix(vec3(.15,.095,.09),vec3(.060,.034,.030),smoothstep(-.35,.3,g.y)),vec3(.022,.012,.011),smoothstep(.2,-.7,p.x)),smoothstep(.965,1.012,el));
+  ph=mix(ph,mix(mix(vec3(.17,.095,.10),vec3(.060,.034,.030),smoothstep(-.35,.3,g.y)),vec3(.10,.045,.055),smoothstep(.2,-.7,p.x)),smoothstep(.965,1.012,el));
   if(uOpen<.05)discard;if(uOpen<.985){float rw=.075*(.75+.5*ns(a*38.))*sqrt(ar),k=smoothstep(0.,.25,1.-uOpen)*smoothstep(.05,.2,uOpen);{float ke=min(min(up+rw*k-g.y,g.y-lo+rw*.7*k),mix(1.18,1.04,k)-el);ea=min(ea,smoothstep(0.,1.,ke/max(fwidth(ke),1e-4)+.5));if(ea<.02)discard;}float rm=k*max(smoothstep(-.02,.02,g.y-up),smoothstep(-.02,.02,lo-g.y));vec3 rc=mix(vec3(.20,.105,.095),vec3(.50,.36,.33),clamp(max(g.y-up,(lo-g.y)*1.4)/rw,0.,1.));ph*=mix(.42,1.,smoothstep(0.,.26,up-g.y))*mix(.6,1.,smoothstep(0.,.05,g.y-lo));ph=mix(ph,rc,rm);}
   ph=mix(vec3(dot(ph,vec3(.3,.6,.1))),ph,.70)*vec3(1.0,.985,.98);gl_FragColor=vec4(ph*mix(.80+.34*clamp(dot(n,uKey)+.2,0.,1.),1.0,lm)*mix(uAC,uKC,.5),ea);
 #include <tonemapping_fragment>
@@ -3856,7 +3936,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     e.userData.keep = 1;
     eyeM.push(e);
     e.position.set(sd * EYE.x, EYE.y, EYE.z - 0.022);
-    e.rotation.set(-0.04, sd * 0.17, 0, 'YXZ');
+    e.rotation.set(-0.04, sd * 0.28, 0, 'YXZ');
     H.add(e);
     u.uAt.value.copy(e.position);
     u.uRot.value.setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(e.rotation));
@@ -3880,7 +3960,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
         'uniform vec3 uWh;uniform vec4 uSq;uniform float uPx;varying float vWa;\n' +
         s.vertexShader.replace(
           '#include <begin_vertex>',
-          'vec3 transformed=position+normal*0.;{float r0=.0027*(1.-.93*uv.x),px=-(modelViewMatrix*vec4(position,1.)).z*uPx/projectionMatrix[1][1];transformed+=normal*max(0.,px-r0);vWa=clamp(r0/px*1.1,.24,1.)*(1.-smoothstep(.65,1.,uv.x)*.8);}{float e=max(0.,abs(transformed.x)-.15);transformed+=uSq.z*e*vec3(-.30*sign(transformed.x),.30+(transformed.y-2.33)*min(1.,e*4.)*.5,.80);}transformed+=uWh*uv.x*uv.x*uv.y;{float wy=(modelMatrix*vec4(transformed,1.)).y;transformed+=(vec3(0.,max(0.,.015-wy),0.)*mat3(modelMatrix));}',
+          'vec3 transformed=position+normal*0.;{float r0=.0019*(1.-.93*uv.x),px=-(modelViewMatrix*vec4(position,1.)).z*uPx/projectionMatrix[1][1];transformed+=normal*max(0.,px-r0);vWa=clamp(r0/px*1.1,.24,1.)*(1.-smoothstep(.65,1.,uv.x)*.8);}{float e=max(0.,abs(transformed.x)-.15);transformed+=uSq.z*e*vec3(-.30*sign(transformed.x),.30+(transformed.y-2.33)*min(1.,e*4.)*.5,.80);}transformed+=uWh*uv.x*uv.x*uv.y;{float wy=(modelMatrix*vec4(transformed,1.)).y;transformed+=(vec3(0.,max(0.,.015-wy),0.)*mat3(modelMatrix));}',
         );
       s.fragmentShader =
         'varying float vWa;\n' +
@@ -3929,12 +4009,12 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
             [sd * (0.135 + k * 0.04), 2.375 - r * 0.026, 0.958 - k * 0.057],
             [
               sd * (1 - dr * 0.9 + R() * 0.25),
-              -0.1 - r * 0.2 - dr + (R() - 0.5) * 0.4,
+              -0.28 - r * 0.2 - dr + (R() - 0.5) * 0.4,
               0.46 - k * 0.17 + (R() - 0.5) * 0.25,
             ],
             L,
-            L * (0.05 + 0.4 * R()) * st_,
-            0.0027,
+            L * (0.12 + 0.5 * R()) * st_,
+            0.0019,
             (R() - 0.35) * 0.06 * st_,
             1.8 + R() * 2.4,
           );

@@ -456,6 +456,15 @@ the client writes via the PIN-gated `save_push_subscription` /
   leap (hind legs nearly straight, paws still down, body 20 degrees up at take-off: `LEAP` in
   life.js with `GO`, `RY`, `AIR` in feet.js, change them together), the golden eyes and the
   sleek back and flanks. Do not shorten the hair on top of her back: the skin shows as specks.
+- **Her head was measured in a video** (five frames, camera position solved from eye corners
+  and nose, model rendered from the same spot). From that: the length of the ears (`RM` in
+  `EAR`), the fold at the foot of their outer edge, eyes turned outward by 0.28, the nose
+  bridge that hides the far eye, whiskers that hang. Lilac skin shows at the temples, tear
+  corners and nose bridge: `bareS` (skin shader) and `lil` / `temple` (hair) must agree, or
+  the short hairs show as specks. The furrow behind the cheek is covered by long tufts
+  (`fw_`); pushing the skull out there instead tears the coat.
+- **Half-closed lids**: `up`, `lo`, `ch` in the eye shader. The outer corner must sink with
+  the lids (`ch`), otherwise she looks angry instead of sleepy.
 - **Coat is pure white, no collar** (owner's call: yellow in her photos was
   medicine).
 - **Part names stay in anatomical English/Latin** in every locale; only the
