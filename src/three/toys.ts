@@ -15,7 +15,12 @@ const STROLL = 3.7;
 
 export type ToyRemark = 'treat' | 'bored';
 
-export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSay: (about: ToyRemark) => void }) {
+export function createToys(picha: Picha, room: Room, o: {
+  reduced: boolean;
+  onSay: (about: ToyRemark) => void;
+  /** something of hers met something, with how hard (0..1) and where */
+  onContact: (what: 'bounce' | 'bump' | 'bat' | 'treat' | 'roll', force: number, at: THREE.Vector3) => void;
+}) {
   const group = new THREE.Group();
   const thing = (w: Workshop) => {
     const m = new THREE.Mesh(w.done(), room.material);
@@ -115,6 +120,7 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
       at.addScaledVector(speed, dt);
       if (at.y < ground()) {
         at.y = ground();
+        if (speed.y < -2) o.onContact('bounce', Math.min(1, -speed.y / 9), at);
         if (speed.y < 0) speed.y *= speed.y < -2 ? -0.5 : 0;
         const slow = Math.exp(-dt * 0.75);
         const flat = Math.hypot(speed.x, speed.z);
@@ -134,6 +140,7 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
       const into = (speed.x * x + speed.z * z) / far;
       const kick = Math.min(3.2, Math.max((far / dt) * 0.6, -into * 0.4));
       if (into < kick && !held) {
+        if (kick - into > 0.7) o.onContact('bump', Math.min(1, (kick - into) / 5), at);
         speed.x += (x / far) * (kick - into);
         speed.z += (z / far) * (kick - into);
       }
@@ -203,6 +210,7 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
       const a = picha.root.yaw + (Math.random() - 0.5) * 1.6;
       const v = 3.5 + Math.random() * 3.5;
       speed.set(Math.sin(a) * v, 1 + Math.random() * 2, Math.cos(a) * v);
+      o.onContact('bat', 0.6, at);
     },
     dot(on: boolean) {
       dotOn = on;
@@ -262,6 +270,8 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
       ball.position.copy(at);
       room.uniforms.uBall.value.set(at.x, at.y, at.z, R);
 
+      // she hears it roll
+      if (flat > 1 && !held && Math.floor(clock * 2.5) !== Math.floor((clock - dt) * 2.5)) o.onContact('roll', Math.min(1, flat / 7), at);
       if (flat > 1.2 && energy > 0) interest = Math.max(interest, 4);
       energy = Math.max(0, energy - dt);
       if (watching === 'ball' && interest > 0 && interest <= dt && energy === 0) o.onSay('bored');
@@ -293,7 +303,10 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
         fall += dt;
         const t = fall - 0.55;
         // off she goes at the sound of it, still bouncing
-        if (t > 0 && !heard) fetchHer();
+        if (t > 0 && !heard) {
+          fetchHer();
+          o.onContact('treat', 0.6, plate);
+        }
         const y = t < 0 ? 18 * t * t + 0 : Math.max(0, 2.4 * t - 9 * t * t);
         plate.y = y;
         if (t > 0.45) {

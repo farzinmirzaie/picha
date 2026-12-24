@@ -14,6 +14,8 @@ export interface PichaPart {
   system: PichaSystem;
   note: string;
 }
+/** paws on the floor, pushing off, coming down, claws in the rope, kneading, teeth in a treat */
+export type PichaTouch = 'step' | 'leap' | 'land' | 'claw' | 'knead' | 'bite';
 export type PichaZone = 'head' | 'back' | 'hips' | 'belly' | 'paw' | 'tail';
 /** kg for weight, cm for the rest */
 export interface PichaMeasurements {
@@ -94,7 +96,14 @@ export interface Picha {
   chin: boolean;
   /** She has had enough of being stroked: the tail lashes. */
   huff(): void;
-  setLight(key: [number, number, number], ambient: [number, number, number]): void;
+  /** day: 1 in daylight, 0 at night; her pupils go by it */
+  setLight(key: [number, number, number], ambient: [number, number, number], day?: number): void;
+  /** Something made a sound there; loud 0..1. Her ears turn to it, and her head as well if it is loud. */
+  listen(p: { x: number; z: number }, loud?: number): void;
+  /** Told whenever some part of her meets something, with how hard (0..1). For sound and vibration. */
+  set onFeel(f: ((what: PichaTouch, force: number) => void) | null);
+  /** She blinks, twitches or dreams: worth drawing at full rate even though she stays where she is. */
+  readonly stirring: boolean;
   setBelow(below: boolean): void;
   setDensity(share: number): void;
   measure(m: PichaMeasurements): void;
@@ -124,7 +133,8 @@ export interface Picha {
   toWorld(local: [number, number, number]): [number, number, number];
   joint(name: string): Vector3;
   size: { B: number; L: number; H: number };
-  purr: { on: boolean; wakeUp(): void };
+  /** `ctx` exists once she has been touched: browsers keep pages silent until then */
+  purr: { on: boolean; wakeUp(): void; readonly ctx: AudioContext | null };
   /** love: 0..1, how much she is enjoying your hand right now */
   life: { auto: boolean; readonly love: number };
   dispose(): void;

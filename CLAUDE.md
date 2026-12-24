@@ -64,6 +64,9 @@ src/
   three/follow.ts      # the camera going along to her throne and her post, and back
   three/room.ts        # her playroom: wall, floor + rug, furniture (LAYOUT)
   three/solid.ts       # Workshop (furniture from formulas, one mesh) + its shader
+  three/air.ts         # light by the hour: sun shafts, dust, passing clouds
+  three/camera.ts      # the camera in the visitor's hands (zoom, pan, keys, limits)
+  three/senses.ts      # vibration + small sounds for everything that touches something
   three/toys.ts        # ball of yarn, red dot, treats; feather.ts is the feather
   i18n/ui.ts           # i18n chrome dictionary: LOCALES + short per-language
                        # strings (nav, picker) via t(locale, key). See § Languages
@@ -416,6 +419,24 @@ the client writes via the PIN-gated `save_push_subscription` /
     waits and is done as she lands.
   - Gaze (`look`, `glance` in picha.js) jumps and then holds still. Do not ease it
     continuously, that is what made her look drugged.
+- **What she does while doing nothing** is `picha/idle.js`: breathing, blinks, ears,
+  gaze, dozing, dreams, small habits (`start('lick' | 'sniff' | 'shake' | ...)`).
+  - Ears turn round their own axis through `uEt` (left, right; 0 forward, about 1.2
+    straight back). `uEar` only tilts them: big turns with it dent her crown.
+  - Anything that makes a noise calls `picha.listen(point, loud)` and she turns an
+    ear to it, and her head if it is loud.
+  - `picha.stirring` keeps the picture at full frame rate while she does one of these.
+- **Contacts** (paw down, landing, claw, bite) are spotted by `picha/feel.js` and
+  told through `picha.onFeel`; toys tell theirs through `onContact`. `senses.ts`
+  turns both into vibration and sound, so a new contact is one line in `FEEL`.
+  iPhones do not let web pages vibrate: the button is hidden there. The choice is
+  kept in localStorage `picha-buzz`; off by default under reduced motion.
+- **Light follows the visitor's clock** (`atHour` in air.ts), on top of the light or
+  dark theme. The light on her carries hardly any colour, and the shafts stay clear
+  of her: she must read as white at every hour. `majesty.debug.setHour(18)` shows one.
+- **Free camera** (`look('free')`): every drag is the camera's, even on her; a single
+  tap waits 270 ms in case it is a double tap. Limits are in camera.ts. Nothing may
+  move the camera by itself in this view.
 - **Coat is pure white, no collar** (owner's call: yellow in her photos was
   medicine).
 - **Part names stay in anatomical English/Latin** in every locale; only the
@@ -445,7 +466,7 @@ the client writes via the PIN-gated `save_push_subscription` /
   head's function is too long for a browser to optimise.
 - **Frame rate**: at most about 60, half of that when nothing but her breathing
   has moved for 1.5 s (`settle` in stage.ts; new things that move belong in
-  `busy`), nothing when hidden or scrolled away. `judge` steps quality down below
+  `busy`, or in `picha.stirring`), nothing when hidden or scrolled away. `judge` steps quality down below
   about 33 fps and up again after a good stretch, waiting longer after each failure.
 - `majesty.astro` starts her files and the code together, after asking for WebGL
   on the same canvas (three reuses that context).

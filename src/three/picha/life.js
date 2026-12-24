@@ -1364,6 +1364,7 @@ export class Life {
       const k = ss(0, 1, this.kw);
       const w0 = t * 5.8 + 0.45 * Math.sin(t * 0.83) + 0.25 * Math.sin(t * 2.1 + 1),
         w = w0 - 0.32 * Math.cos(w0);
+      this.press = w;
       for (const [n, f] of [
         ['fl', 0],
         ['fr', Math.PI],
@@ -1386,12 +1387,6 @@ export class Life {
       P.hp += Math.cos(2 * w - 0.7) * 0.018 * k;
     }
     if (st.name === 'sleep' && st.k === 1) {
-      const d = (t * 0.071) % 1;
-      if (d < 0.05) {
-        P.fr = [...P.fr];
-        P.fr[1] += Math.abs(Math.sin(d * 120)) * 0.035;
-        P.er += Math.sin(d * 160) * 0.3;
-      }
       if (L > 0.3) P.hp -= 0.1 * L;
     }
     {
@@ -1415,8 +1410,8 @@ export class Life {
       P.ro -= X * 0.55;
       P.cu -= X * 0.35;
       P.hr += X * 0.3;
-      const b = Math.sin(o.br || 0),
-        b2 = Math.sin((o.br || 0) - 0.5);
+      const b = o.br.v,
+        b2 = o.br.lag;
       P.sh += b * (up ? 0.004 : 0.008) * k;
       P.hp -= b2 * 0.01 * k;
       if (!up) P.hr += this.sX * 0.03 * k * (st.name === 'sleep' ? 0.4 : 1);
@@ -1602,6 +1597,9 @@ export class Purr {
   constructor() {
     this.on = true;
     this.v = 0;
+  }
+  get ctx() {
+    return this.c || null;
   }
   wakeUp() {
     if (this.c || !this.on) return;

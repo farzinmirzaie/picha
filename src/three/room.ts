@@ -70,6 +70,9 @@ export interface RoomTheme {
   /** warm light from the sconces */
   glow: [number, number, number];
   night: number;
+  /** the light on the furniture: straight from the window, and from everywhere else */
+  key: [number, number, number];
+  ambient: [number, number, number];
 }
 
 function furnish() {
@@ -216,7 +219,7 @@ function layFloor() {
 const f = (n: number) => n.toFixed(3);
 
 const floorFrag = (shadow: string, n: number) => `${shadow}${NOISE}
-uniform vec3 uRug,uWeave,uTrim,uShade,uWood,uBeam,uGlow,uLow;uniform vec4 uBl[${n}],uBall,uSnack,uTap;uniform vec3 uDot;uniform vec2 uAt;uniform float uNight;varying vec3 W;varying float G;
+uniform vec3 uRug,uWeave,uTrim,uShade,uWood,uBeam,uGlow,uLow,uSky,uDusk;uniform vec4 uBl[${n}],uBall,uSnack,uTap;uniform vec3 uDot;uniform vec2 uAt;uniform float uNight;varying vec3 W;varying float G;
 float toe(vec2 p,vec2 c,vec2 s){return length((p-c)/s)-1.;}
 float paw(vec2 p){float d=toe(p,vec2(0.,-.18),vec2(.34,.28));d=min(d,toe(p,vec2(-.42,.12),vec2(.13,.18)));d=min(d,toe(p,vec2(-.16,.36),vec2(.13,.19)));d=min(d,toe(p,vec2(.16,.36),vec2(.13,.19)));return min(d,toe(p,vec2(.42,.12),vec2(.13,.18)));}
 // a round thing's shadow on the floor: a capsule from its foot, away from the light
@@ -246,6 +249,13 @@ void main(){vec3 V=normalize(cameraPosition-W);vec2 p=W.xz-vec2(${f(RUG.x)},${f(
   // tucked under the edge of the rug, and polished
   c*=mix(.5,1.,smoothstep(0.,.5,r-${f(RUG.r + 0.03)}));
   c=mix(c,uLow*mix(.95,.6,uNight),.34*pow(1.-max(V.y,0.),4.));
+  // waxed boards: the windows and the lamps stand in them, blurred and upside down
+  {vec3 k=reflect(-V,normalize(vec3((nn(W.xz*3.)-.5)*.03,1.,(nn(W.zx*3.+9.)-.5)*.03)));float A=dot(k.xz,k.xz)+1e-5,B=dot(W.xz,k.xz),t=(-B+sqrt(max(0.,B*B-A*(dot(W.xz,W.xz)-${f(WALL * WALL)}))))/A;vec3 h=W+k*t;
+   float bay=6.28318/10.,a=atan(h.x,h.z)-atan(-.507,-.862)+bay*.5+6.28318,s=smoothstep(2.,14.,t)*.6+.12;vec2 g=vec2((bay*.5-mod(a,bay))*${f(WALL)},h.y);
+   float o=max(g.y>3.75?length(g-vec2(0.,3.75))-2.1:abs(g.x)-2.1,.62-g.y),pane=step(.5,mod(floor(a/bay),2.));
+   float fr=.05+.55*pow(1.-max(V.y,0.),4.);vec3 sky=mix(uDusk,uSky,clamp((h.y-1.)/6.,0.,1.));
+   c+=sky*mix(.8,.34,uNight)*pane*(1.-smoothstep(-s,s,o))*fr*(.85+.15*grain);
+   vec2 l=vec2(abs(abs(g.x)-4.87),h.y-4.3);c+=uGlow*exp(-dot(l,l)*.7)*fr*1.6;}
   float out_=length(W.xz);c*=1.-.45*smoothstep(${f(WALL - 2.2)},${f(WALL)},out_)*smoothstep(-.1,.2,dot(W.xz,-V.xz));
  }
  // daylight through a tall window (moonlight after dark)
@@ -271,7 +281,7 @@ void main(){vec3 V=normalize(cameraPosition-W);vec2 p=W.xz-vec2(${f(RUG.x)},${f(
 
 const BAYS = 10;
 const WALL_FRAG = `${NOISE}
-uniform vec3 uTop,uLow,uHalo,uRug,uTrim,uSky,uDusk,uHill,uGlow,uShade;uniform float uNight;varying vec3 W;
+uniform vec3 uTop,uLow,uHalo,uRug,uTrim,uSky,uDusk,uHill,uGlow,uShade;uniform float uNight,uT;varying vec3 W;
 float arch(vec2 p,float w,float y){return max(p.y>y?length(p-vec2(0.,y))-w:abs(p.x)-w,.62-p.y);}
 float toe(vec2 p,vec2 c,vec2 s){return length((p-c)/s)-1.;}
 float paw(vec2 p){float d=toe(p,vec2(0.,-.18),vec2(.34,.28));d=min(d,toe(p,vec2(-.42,.12),vec2(.13,.18)));d=min(d,toe(p,vec2(-.16,.36),vec2(.13,.19)));d=min(d,toe(p,vec2(.16,.36),vec2(.13,.19)));return min(d,toe(p,vec2(.42,.12),vec2(.13,.18)));}
@@ -296,14 +306,14 @@ void main(){
   }else{ // a window: the view lies far behind the glass, so it slides as you walk
    vec3 Q=W+v*26.;float az=atan(Q.x,Q.z),h=(Q.y+1.5)/16.;
    k=mix(uDusk,uSky,smoothstep(.12,.95,h));
-   float cl=nn(vec2(az*7.,h*9.))*.6+nn(vec2(az*17.,h*22.))*.4;k=mix(k,vec3(1.,.96,.95),smoothstep(.52,.78,cl)*.6*(1.-uNight));
-   if(uNight>.5){vec2 s=vec2(az*34.,h*26.),i=floor(s);float e=hh(i);if(e>.8){vec2 o=fract(s)-.5-(vec2(hh(i+7.),hh(i+3.))-.5)*.6;k+=vec3(1.,.92,.8)*exp(-dot(o,o)*160.)*(e-.7)*3.;}
+   float cl=nn(vec2(az*7.+uT*.021,h*9.))*.6+nn(vec2(az*17.+uT*.034,h*22.))*.4;k=mix(k,vec3(1.,.96,.95),smoothstep(.52,.78,cl)*.6*(1.-uNight));
+   if(uNight>.5){vec2 s=vec2(az*34.,h*26.),i=floor(s);float e=hh(i);if(e>.8){vec2 o=fract(s)-.5-(vec2(hh(i+7.),hh(i+3.))-.5)*.6;k+=vec3(1.,.92,.8)*exp(-dot(o,o)*160.)*(e-.7)*3.*(.75+.25*sin(uT*(1.+3.*hh(i+5.))+e*60.));}
     vec2 m=vec2(mod(az+.1,1.2566)-.63,(h-.72)*.62);float r=length(m);k=mix(k,vec3(1.,.93,.8),smoothstep(.052,.047,r)*smoothstep(.040,.046,length(m-vec2(.022,.012))));k+=vec3(.5,.4,.45)*.35*exp(-r*r*70.);}
    float hl=.12+.06*sin(az*5.)+.03*sin(az*11.+1.);k=mix(k,mix(uHill,uDusk,.45),smoothstep(-.008,.008,hl+.05*sin(az*3.+2.)-h));k=mix(k,uHill,smoothstep(-.006,.006,hl*.62-h));
    vec3 fr=mix(uLow,vec3(1.,.84,.92),mix(.62,.05,uNight));float b=min(abs(p.x),min(abs(y-yc),abs(y-2.1)));if(y>yc)b=min(b,abs(length(p-vec2(0.,yc))-1.35));b=min(b,abs(d+.02)-.05);
    k=mix(k,fr*(.86+.14*smoothstep(-.05,.05,p.x)),1.-smoothstep(.065,.065+px,b));
    // drapes, tied back
-   float t=clamp((y-2.2)/4.4,-.4,1.),e=mix(2.2,.75,smoothstep(0.,1.,t))-.30*smoothstep(0.,-.35,t);float x=abs(p.x);if(x>e){float fo=(x-e)/(w-e+.01);float s=sin(fo*(15.+4.*t)+y*.35);k=uRug*(.72+.30*s)*mix(.75,1.05,fo);k*=1.-.35*smoothstep(.05,.0,x-e);k=mix(k,uTrim,smoothstep(.10+px,.10,abs(y-2.2+.25*(x-2.4))));}
+   float t=clamp((y-2.2)/4.4,-.4,1.),e=mix(2.2,.75,smoothstep(0.,1.,t))-.30*smoothstep(0.,-.35,t);float x=abs(p.x);if(x>e){float fo=(x-e)/(w-e+.01);float s=sin(fo*(15.+4.*t)+y*.35+.35*sin(uT*.6+y*.9+n)*smoothstep(1.,0.,t));k=uRug*(.72+.30*s)*mix(.75,1.05,fo);k*=1.-.35*smoothstep(.05,.0,x-e);k=mix(k,uTrim,smoothstep(.10+px,.10,abs(y-2.2+.25*(x-2.4))));}
   }
   c=mix(c,k,in_);
  }
@@ -339,6 +349,10 @@ export function createRoom(picha: Picha) {
     uBeam: { value: new THREE.Vector3() },
     uGlow: { value: new THREE.Vector3() },
     uNight: { value: 0 },
+    /** seconds, for what stirs by itself: clouds, curtains, stars */
+    uT: { value: 0 },
+    uKC: { value: new THREE.Vector3(1, 1, 1) },
+    uAC: { value: new THREE.Vector3(1, 1, 1) },
     uAt: { value: new THREE.Vector2() },
     /** the ball (xyz, radius), the snack (xyz, there or not), the ring where you tapped (x, z, _, fading), the red dot (x, z, on) */
     uBall: { value: new THREE.Vector4(0, -9, 0, 0.1) },
@@ -365,7 +379,7 @@ export function createRoom(picha: Picha) {
       fragmentShader: floorFrag(picha.shadowGLSL, picha.contacts.value.length),
     }),
   );
-  const material = solidMaterial(picha, { uFade: u.uFade, uGlow: u.uGlow, uNight: u.uNight, uDent: u.uDent, uLean: u.uLean, uOn: u.uOn });
+  const material = solidMaterial(picha, { uKC: u.uKC, uAC: u.uAC, uFade: u.uFade, uGlow: u.uGlow, uNight: u.uNight, uDent: u.uDent, uLean: u.uLean, uOn: u.uOn });
   const props = new THREE.Mesh(furnish(), material);
   // drawn after her: what she covers is never shaded
   props.renderOrder = 1;
@@ -492,6 +506,8 @@ export function createRoom(picha: Picha) {
       u.uBeam.value.set(...t.beam);
       u.uGlow.value.set(...t.glow);
       u.uNight.value = t.night;
+      u.uKC.value.set(...t.key);
+      u.uAC.value.set(...t.ambient);
     },
     update(dt: number, eye: THREE.Vector3) {
       const { x, z, yaw } = picha.root;

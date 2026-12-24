@@ -37,6 +37,11 @@ export interface MajestyCopy {
   closeUp: string;
   paws: string;
   sound: string;
+  /** vibration on phones that have it: her purr, her steps, the ball */
+  buzz: string;
+  freeCam: string;
+  freeHintTouch: string;
+  freeHintKeys: string;
   inside: string;
   insideLabel: string;
   layers: Record<MajestyLayerId, string>;
@@ -85,7 +90,11 @@ const majestyCopy: Record<string, MajestyCopy> = {
     laserHint: 'Drag the red dot across the floor. She has jurisdiction over it.',
     closeUp: 'Close-up',
     paws: 'Paw pads',
-    sound: 'Purring sound',
+    sound: 'Purring and small sounds',
+    buzz: 'Feel her: vibration',
+    freeCam: 'Free camera',
+    freeHintTouch: 'The camera is yours. Drag to turn, two fingers to move and zoom, double-tap to look closer.',
+    freeHintKeys: 'The camera is yours. Drag to turn, right-drag to move, scroll to zoom, double-click to look closer. W A S D and the arrows also work.',
     inside: 'Look inside',
     insideLabel: 'What is under the coat',
     layers: { muscles: 'Muscles', deep: 'Deep muscles', bones: 'Bones', organs: 'Organs', vessels: 'Vessels', nerves: 'Nerves' },
@@ -151,7 +160,11 @@ const majestyCopy: Record<string, MajestyCopy> = {
     laserHint: 'Seret titik merah di atas lantai. Itu dalam bidang kuasanya.',
     closeUp: 'Dari dekat',
     paws: 'Tapak kaki',
-    sound: 'Bunyi dengkuran manja',
+    sound: 'Dengkuran dan bunyi kecil',
+    buzz: 'Rasa kehadirannya: getaran',
+    freeCam: 'Kamera bebas',
+    freeHintTouch: 'Kamera ini milik anda. Seret untuk berpusing, dua jari untuk bergerak dan zum, ketik dua kali untuk melihat lebih dekat.',
+    freeHintKeys: 'Kamera ini milik anda. Seret untuk berpusing, seret dengan butang kanan untuk bergerak, tatal untuk zum, klik dua kali untuk melihat lebih dekat. Kekunci W A S D dan anak panah pun boleh.',
     inside: 'Lihat di dalam',
     insideLabel: 'Apa yang ada di bawah bulunya',
     layers: { muscles: 'Otot', deep: 'Otot dalam', bones: 'Tulang', organs: 'Organ', vessels: 'Salur darah', nerves: 'Saraf' },
@@ -215,7 +228,11 @@ const majestyCopy: Record<string, MajestyCopy> = {
     laserHint: '在地板上拖动红点。那归她管辖。',
     closeUp: '近看',
     paws: '肉垫',
-    sound: '呼噜声',
+    sound: '呼噜声和小动静',
+    buzz: '感受她：振动',
+    freeCam: '自由镜头',
+    freeHintTouch: '镜头交给您了。拖动旋转，双指移动和缩放，双击凑近看。',
+    freeHintKeys: '镜头交给您了。拖动旋转，按住右键拖动可平移，滚轮缩放，双击凑近看。W A S D 和方向键也可以用。',
     inside: '看看里面',
     insideLabel: '毛皮之下',
     layers: { muscles: '肌肉', deep: '深层肌肉', bones: '骨骼', organs: '器官', vessels: '血管', nerves: '神经' },
@@ -281,7 +298,11 @@ const majestyCopy: Record<string, MajestyCopy> = {
     laserHint: 'نقطه‌ی قرمز را روی زمین بکشید. آنجا حوزه‌ی اختیارات اوست.',
     closeUp: 'از نزدیک',
     paws: 'کف پنجه‌ها',
-    sound: 'صدای خُرخُر',
+    sound: 'خُرخُر و صداهای کوچک',
+    buzz: 'حسش کنید: لرزش',
+    freeCam: 'دوربین آزاد',
+    freeHintTouch: 'دوربین در اختیار شماست. بکشید تا بچرخد، با دو انگشت جابه‌جا و بزرگ‌نمایی کنید، و دو بار ضربه بزنید تا نزدیک‌تر ببینید.',
+    freeHintKeys: 'دوربین در اختیار شماست. بکشید تا بچرخد، با دکمه‌ی راست بکشید تا جابه‌جا شود، با چرخ ماوس بزرگ‌نمایی کنید و دوبار کلیک کنید تا نزدیک‌تر ببینید. کلیدهای W A S D و جهت‌نما هم کار می‌کنند.',
     inside: 'نگاهی به درون',
     insideLabel: 'زیر پوشش مو',
     layers: { muscles: 'عضلات', deep: 'عضلات عمقی', bones: 'استخوان‌ها', organs: 'اندام‌ها', vessels: 'رگ‌ها', nerves: 'اعصاب' },

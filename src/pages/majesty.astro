@@ -67,9 +67,13 @@ const round =
       <canvas
         data-majesty-canvas
         role="img"
+        tabindex="0"
         aria-label={c.sceneLabel}
-        class="absolute inset-0 h-full w-full cursor-grab touch-none opacity-0 transition-opacity duration-700 group-data-[state=ready]:opacity-100 active:cursor-grabbing"
+        class="majesty-view absolute inset-0 h-full w-full cursor-grab touch-none opacity-0 transition-opacity duration-700 group-data-[state=ready]:opacity-100 active:cursor-grabbing"
       ></canvas>
+
+      <!-- the corners of the room fall away a little; cheaper here than in the shaders -->
+      <div class="majesty-shade pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-700 group-data-[state=ready]:opacity-100" aria-hidden="true"></div>
 
       <!-- while she dresses -->
       <div
@@ -101,7 +105,7 @@ const round =
       <p
         data-majesty-say
         role="status"
-        class="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit max-w-[calc(100%-9rem)] translate-y-1 rounded-2xl bg-paper-50/90 px-4 py-2 text-center text-sm font-semibold text-ink-900 opacity-0 shadow-sm backdrop-blur-md transition duration-300 data-[on]:translate-y-0 data-[on]:opacity-100 dark:bg-plum-900/90 dark:text-paper-100"
+        class="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit max-w-[calc(100%-9rem)] [@media(max-height:500px)]:max-w-[calc(100%-17rem)] translate-y-1 rounded-2xl bg-paper-50/90 px-4 py-2 text-center text-sm font-semibold text-ink-900 opacity-0 shadow-sm backdrop-blur-md transition duration-300 data-[on]:translate-y-0 data-[on]:opacity-100 dark:bg-plum-900/90 dark:text-paper-100"
       >
       </p>
 
@@ -109,18 +113,25 @@ const round =
         data-majesty-controls
         class="invisible opacity-0 transition-opacity duration-500 group-data-[state=ready]:visible group-data-[state=ready]:opacity-100"
       >
-        <div class="absolute end-3 top-4 flex flex-col gap-2.5 md:end-5 md:top-5">
+        <div class="pointer-events-none absolute end-3 top-4 flex max-h-[calc(100%-9.5rem)] flex-col flex-wrap-reverse gap-2.5 *:pointer-events-auto md:end-5 md:top-5">
           <button type="button" class={round} aria-label={c.closeUp} title={c.closeUp} aria-pressed="false" data-majesty-view="face">
             <Icon name="ph:magnifying-glass-plus" class="h-6 w-6" aria-hidden="true" />
           </button>
           <button type="button" class={round} aria-label={c.paws} title={c.paws} aria-pressed="false" data-majesty-view="paws">
             <Icon name="ph:paw-print" class="h-6 w-6" aria-hidden="true" />
           </button>
+          <button type="button" class={round} aria-label={c.freeCam} title={c.freeCam} aria-pressed="false" data-majesty-view="free">
+            <Icon name="ph:video-camera" class="h-6 w-6" aria-hidden="true" />
+          </button>
           <button type="button" class={round} aria-label={c.inside} title={c.inside} aria-pressed="false" data-majesty-inside>
             <Icon name="ph:bone" class="h-6 w-6" aria-hidden="true" />
           </button>
           <button type="button" class={round} aria-label={c.sound} title={c.sound} aria-pressed="true" data-majesty-sound>
             <Icon name="ph:speaker-high" class="h-6 w-6" aria-hidden="true" />
+          </button>
+          <!-- only where a page can make the device vibrate -->
+          <button type="button" class={round} aria-label={c.buzz} title={c.buzz} aria-pressed="false" data-majesty-buzz hidden>
+            <Icon name="ph:vibrate" class="h-6 w-6" aria-hidden="true" />
           </button>
         </div>
 
@@ -196,6 +207,18 @@ const round =
   .majesty-acts {
     padding-bottom: 1rem;
   }
+  .majesty-view:focus-visible {
+    outline: 3px solid var(--color-blush-600);
+    outline-offset: -3px;
+  }
+  .majesty-shade {
+    background: radial-gradient(120% 95% at 50% 46%, transparent 55%, rgb(74 24 48 / 0.2) 100%);
+  }
+  @media (prefers-color-scheme: dark) {
+    .majesty-shade {
+      background: radial-gradient(115% 90% at 50% 46%, transparent 45%, rgb(8 3 8 / 0.5) 100%);
+    }
+  }
   @media (min-width: 768px) {
     .majesty {
       height: min(38rem, calc(100dvh - 8rem));
@@ -226,6 +249,8 @@ const round =
     const bar = $('bar');
     const bubble = $('say');
     const sound = $('sound');
+    const buzz = $('buzz');
+    const BUZZ = 'picha-buzz';
     let stage: Stage | null = null;
     let hush = 0;
 
@@ -323,6 +348,17 @@ const round =
         if (signal.aborted) return made.dispose();
         stage = made;
         made.sound(pressed(sound));
+        // on by default, unless the visitor switched it off or prefers things to keep still
+        const { canBuzz } = await import('../three/senses');
+        buzz.hidden = !canBuzz();
+        if (!buzz.hidden) {
+          let kept: string | null = null;
+          try {
+            kept = localStorage.getItem(BUZZ);
+          } catch {}
+          press(buzz, kept ? kept === 'on' : !matchMedia('(prefers-reduced-motion: reduce)').matches);
+          made.buzz(pressed(buzz));
+        }
         press(inside, false);
         layers.hidden = true;
         games.hidden = false;
@@ -363,12 +399,20 @@ const round =
           stage.play(majestyGame as StageGame, on);
           if (on) say(majestyGame === 'laser' ? c.laserHint : c.featherHint);
         } else if (majestyView) {
-          holding();
-          stage.look(pressed(b) ? 'full' : (majestyView as StageView));
+          if (majestyView !== 'free') holding();
+          const on = !pressed(b);
+          stage.look(on ? (majestyView as StageView) : 'full');
+          if (on && majestyView === 'free') say(matchMedia('(pointer: coarse)').matches ? c.freeHintTouch : c.freeHintKeys, false, 7000);
         } else if (majestyLayer) {
           if (!pressed(b)) void undress(majestyLayer as PichaLayer);
         } else if (b === inside) {
           void undress(pressed(b) ? 'coat' : 'bones');
+        } else if (b === buzz) {
+          press(b, !pressed(b));
+          stage.buzz(pressed(b));
+          try {
+            localStorage.setItem(BUZZ, pressed(b) ? 'on' : 'off');
+          } catch {}
         } else if (b === sound) {
           press(b, !pressed(b));
           stage.sound(pressed(b));

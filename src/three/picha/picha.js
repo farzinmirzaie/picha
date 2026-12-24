@@ -17,6 +17,8 @@ import { PAD_VS, PAD_FS } from './pads.js';
 import { FIRST, carry, gaitOf } from './gait.js';
 import { Life, Purr, addPoses, route, wrap, stageOf, staged } from './life.js';
 import { Feet, FT } from './feet.js';
+import { Idle } from './idle.js';
+import { Feel } from './feel.js';
 import { degree, gather, settle, toward } from './relax.js';
 import { Strands, cut } from './strands.js';
 
@@ -241,9 +243,13 @@ export async function createPicha({
     uKC: { value: new V(1, 1, 1) },
     uAC: { value: new V(1, 1, 1) },
     uEve: { value: 0 },
+    /** light thrown back up by what she is standing on */
+    uBo: { value: new V() },
     uPet: { value: new THREE.Vector4(0, 0, 0, 0) },
     uPetD: { value: new V() },
     uEar: { value: new THREE.Vector4() },
+    /** left and right ear: how far each is turned outwards, and on to the back */
+    uEt: { value: new THREE.Vector2() },
     uBust: { value: bustT },
     uSh: { value: sh.depthTexture },
     uSM: { value: new THREE.Matrix4().multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse) },
@@ -270,9 +276,12 @@ export async function createPicha({
   mat4 skM(){vec4 a=vec4(0.),b=a,c=a;for(int k=0;k<4;k++){int i=int(si[k]+.5)*3;a+=texelFetch(uBT,ivec2(i,0),0)*sw[k];b+=texelFetch(uBT,ivec2(i+1,0),0)*sw[k];c+=texelFetch(uBT,ivec2(i+2,0),0)*sw[k];}return transpose(mat4(a,b,c,vec4(0,0,0,1)));}
   uniform vec4 uEar;
   vec3 jig(vec3 q){return texelFetch(uBT,ivec2(${NB * 3},1),0).xyz*smoothstep(1.85,1.45,q.y)*smoothstep(-1.35,-.8,q.z)*smoothstep(.55,.05,q.z)*smoothstep(.46,.26,abs(q.x));}
-  uniform vec4 uSq;float eF=0.;
-  vec2 earA(vec3 p){float m=smoothstep(2.82,3.02,p.y-.62+abs(p.x)*.12)*smoothstep(.03,.24,abs(p.x));eF=uSq.y*.22*m*sign(p.x);return (p.x>0.?uEar.xy:uEar.zw)*m;}
-  vec3 earR(vec3 q,vec2 a){q.yz=mat2(cos(a.x),sin(a.x),-sin(a.x),cos(a.x))*q.yz;q.xz=mat2(cos(a.y),-sin(a.y),sin(a.y),cos(a.y))*q.xz;q.xy=mat2(cos(eF),-sin(eF),sin(eF),cos(eF))*q.xy;float b=abs(eF)*2.;q.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*q.yz;return q;}
+  uniform vec4 uSq;uniform vec2 uEt;float eF=0.,eT=0.;vec3 eK=vec3(0.,1.,0.);
+  // how far this ear is turned about its own length: the foot of the ear stays where it is, the shell above it turns
+  void earW(vec3 p){float s=sign(p.x);eT=s>0.?uEt.x:uEt.y;if(eT==0.)return;eK=vec3(.31*s,.92,.21)*1.0095;vec3 q=p-vec3(s*.40,3.46,1.72);float h=dot(q,eK),r=length(q-eK*h);eT*=s*smoothstep(-.10,.20,h)*smoothstep(.40,.26,r)*smoothstep(.03,.16,abs(p.x));}
+  vec3 earT(vec3 q){if(eT==0.)return q;float c=cos(eT),s=sin(eT);return q*c+cross(eK,q)*s+eK*dot(eK,q)*(1.-c);}
+  vec2 earA(vec3 p){earW(p);float m=smoothstep(2.82,3.02,p.y-.62+abs(p.x)*.12)*smoothstep(.03,.24,abs(p.x));eF=uSq.y*.22*m*sign(p.x);return (p.x>0.?uEar.xy:uEar.zw)*m;}
+  vec3 earR(vec3 q,vec2 a){q=earT(q);q.yz=mat2(cos(a.x),sin(a.x),-sin(a.x),cos(a.x))*q.yz;q.xz=mat2(cos(a.y),-sin(a.y),sin(a.y),cos(a.y))*q.xz;q.xy=mat2(cos(eF),-sin(eF),sin(eF),cos(eF))*q.xy;float b=abs(eF)*2.;q.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*q.yz;return q;}
   vec2 earN(vec3 p){vec2 a=earA(p);float m=max(smoothstep(3.55,3.72,p.y),smoothstep(1.98,1.84,p.z));eF*=m;return a*m;}
   vec3 sqP(vec3 p){if(uSq.x<.01)return p;vec3 h=p-vec3(0.,.62,1.55);vec2 q=vec2(abs(h.x)-.21,h.y-2.50)/vec2(.13,.075),b=vec2(abs(h.x)-.19,h.y-2.77)/vec2(.14,.07);float f=uSq.x*smoothstep(.35,.6,h.z),c=f*exp(-dot(q,q)),d=f*exp(-dot(b,b));return p+vec3(0.,.050*c-.028*d,.040*c+.016*d);}
   vec3 earP(vec3 p){p=sqP(p);vec2 a=earA(p);vec3 c=vec3(sign(p.x)*.40,3.46,1.72);return c+earR(p-c,a);}
@@ -297,7 +306,7 @@ uniform sampler2D uSh;uniform mat4 uSM;
 float shade(vec3 w,float bias,float r){vec4 s=uSM*vec4(w,1.);vec3 c=s.xyz*.5+.5;float o=0.;for(int i=0;i<12;i++){float f=float(i);float a=f*2.4,q=r*sqrt((f+.5)/12.);o+=step(c.z-bias,texture2D(uSh,c.xy+vec2(cos(a),sin(a))*q).r);}return o/12.;}
 uniform float uGY;float groundAO(vec3 p,vec3 n){return max(uUn,mix(.5,1.,smoothstep(-.05,.85,p.y-uGY+n.y*.3)));}`;
   const LIT = `
-uniform vec3 uKey,uKC,uAC;uniform float uSoft;
+uniform vec3 uKey,uKC,uAC,uBo;uniform float uSoft;
 #ifndef UN
 #define UN
 uniform float uUn;
@@ -307,7 +316,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
  float d=clamp((dot(N,uKey)+.35)/1.35,0.,1.);d=mix(d,.50*smoothstep(-1.15,.55,dot(N,uKey))+.50*d,gF);
  vec3 key=vec3(1.,.965,.92)*.74*d*mix(mix(.5,.82,uSoft),1.,sh)*uKC;
  float up=N.y*.5+.5;vec3 amb=mix(vec3(.445,.433,.415),vec3(.595,.585,.57),up)*mix(.55,1.,ao)*uAC;
- amb+=uUn*vec3(.62,.58,.56)*max(0.,-N.y);float rim=pow(1.-abs(dot(N,V_)),3.)*max(0.,dot(N,normalize(vec3(.8,.35,-.6))));
+ amb+=uUn*vec3(.62,.58,.56)*max(0.,-N.y)+uBo*(1.-up)*(1.-up)*ao;float rim=pow(1.-abs(dot(N,V_)),3.)*max(0.,dot(N,normalize(vec3(.8,.35,-.6))));
  return alb*(key+amb)+vec3(1.,.86,.8)*uKC*rim*.32*ao;}`;
 
   // ---------- base body ----------
@@ -924,7 +933,6 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
   });
   const PH = {
       h: 0,
-      br: 0,
       ex: 0,
       tail: [],
       tb: accel(),
@@ -1002,7 +1010,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       ((st.name === 'leap' ? 1.6 : st.walk * (0.22 + 0.6 * (feetC.gait?.r || 0))) - PH.ex) *
       (1 - Math.exp(-h * (st.name === 'leap' ? 3.2 : 0.13)));
     PH.ex = clamp(PH.ex);
-    PH.br += h * (mix(2.1, 1.45, ss(1.2, 1.5, P.bz)) + PH.ex * 3.6);
+    idle.breathe(h, mix(2.1, 1.45, ss(1.2, 1.5, P.bz)) + PH.ex * 3.6, PH.ex, st.name === 'sleep');
     // the soft underside hangs from the trunk
     const m = wp[ID.sp1].clone().lerp(wp[ID.dr], 0.5);
     PH.body.step(m, h);
@@ -1321,7 +1329,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     let first = true;
     touch.place();
     // the tail rests, then its tip gets busy for a few seconds
-    tipK = ss(0.35, 1.1, Math.sin(t * 0.29) + 0.6 * Math.sin(t * 0.47 + 1));
+    tipK = Math.max(idle.tip, ss(0.35, 1.1, Math.sin(t * 0.29) + 0.6 * Math.sin(t * 0.47 + 1)));
     for (let i = 0; i < S.TN; i++) {
       const b = ID['t' + i],
         s = i / (S.TN - 1),
@@ -1373,7 +1381,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       b.copy(mA[k][1]).sub(bind[M.b]).applyQuaternion(wq[M.b]).add(wp[M.b]);
       mv[k] = clamp(Math.sqrt(mlen[k] / Math.max(a.distanceTo(b), 0.05)) - 1, -0.3, 1.3);
     });
-    mv[NM] = 0.014 * P.bz * (1 + 0.8 * PH.ex) * Math.sin(PH.br);
+    mv[NM] = 0.0155 * P.bz * (1 + 0.8 * PH.ex) * idle.b.v;
     RQ.setFromAxisAngle(new V(0, 1, 0), RT.yaw);
     for (let i = 0; i < NB; i++) {
       wp[i].applyQuaternion(RQ);
@@ -4527,19 +4535,18 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     onSay(z);
     return z;
   };
+  const idle = new Idle(R),
+    feel = new Feel();
   let clock = 0,
-    blink = 2.5,
-    blinkD = 0.32,
     tipK = 0,
-    twitch = 4,
-    tw = 0,
+    bright = 1,
+    chased = 0,
+    onFeel = null,
     yaw = 0,
     pitch = 0;
   const look = { y: 0, p: 0, vy: 0, vp: 0, t: 0, w: 9 },
     glance = { y: 0, p: 0, t: 4 },
-    aimAt = new V(),
-    // each ear listens for itself
-    ears = [-1, 1].map(() => ({ t: 2, y: 0, x: 0, py: 0, px: 0, vy: 0, vx: 0 }));
+    aimAt = new V();
   // eye: where the viewer is, ptr: the pointer in -1..1 (she follows both with her gaze)
   function step(dt, eye, ptr) {
     clock += dt;
@@ -4586,12 +4593,10 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       ry = RT.yaw;
     life.update(dt, { pet: petting > 0, calm });
     petting = Math.max(0, petting - dt);
-    if (!st.q.length || st.k < 1) {
-    }
     {
       const w0 = life.overlay(P, t, {
         dt,
-        br: PH.br,
+        br: idle.b,
         hit: hitL,
         toyL: toy ? toL(touch.face(toy, life.hunting, life.bat?.s)) : null,
         calm: reduce,
@@ -4600,7 +4605,31 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       ease(P, dt);
       grip(w0, dt);
     }
+    chased += ((toy ? 1 : 0) - chased) * (1 - Math.exp(-dt * 5));
+    {
+      const h = wp[ID.head],
+        c = {
+          pose: st.name,
+          still: life.still || 0,
+          awake: P.ey,
+          er: P.er,
+          fold: clamp(P.sq[1] * 1.6),
+          love: life.love,
+          busy: life.busy() || !!toy || !!life.way || st.k < 1 || life.heed < 1,
+          walk: st.walk,
+          calm: reduce,
+          head: { x: h.x, z: h.z, yaw: RT.yaw + P.cu + yaw },
+          eye,
+          near: eye.distanceTo(h) < 7,
+          bright,
+          keen: Math.max(chased, P.dil || 0),
+        };
+      if (life.heed < 0.3) idle.rouse();
+      idle.step(dt, c);
+      idle.pose(P, c);
+    }
     feetC.update(dt, st.name, st.ph, rate, st.name === 'walk', st.src === 'sleep' && st.k < 1);
+    if (onFeel) feel.update(feetC, life, st, onFeel);
     Object.assign(RT, { x: life.root.x, y: life.root.y + life.root.g, z: life.root.z, yaw: life.root.yaw });
     // in a jump her fur has nothing to lie on until she is down
     {
@@ -4626,6 +4655,16 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       glance.p = back ? 0 : 0.35 * (R() - 0.4);
       glance.t = t + (back ? 2.5 + 7 * R() * (P.ey < 0.8 ? 1.8 : 1) : 0.5 + 1.5 * R());
     }
+    // what her ears have found, her eyes want to see
+    if (idle.turn) {
+      if (!toy && !mark && !life.act && petting <= 0 && st.walk < 0.3) {
+        glance.y = idle.turn * 0.85;
+        glance.p = 0;
+        glance.t = t + 0.8 + 1.2 * R();
+        look.t = 0;
+      }
+      idle.turn = 0;
+    }
     const ty =
         clamp(clamp(ca + (toy ? 0 : ptr.x * 0.3), -0.8, 0.8) * seen + glance.y, -0.85, 0.85) *
         (st.walk > 0.3 ? 0.45 : 0.8),
@@ -4640,10 +4679,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
         glance.p;
     // eyes first, then the head after them in one quick move, and then it is still until there is reason to move again
     if (t > look.t && Math.hypot(ty - look.y, tp - look.p) > (toy ? 0.05 : 0.1)) {
-      if (Math.abs(ty - look.y) > 0.4 && R() < 0.35 && t > blink + blinkD) {
-        blink = t;
-        blinkD = 0.2;
-      }
+      if (Math.abs(ty - look.y) > 0.35 && R() < 0.45) idle.blink();
       // the further it has to go, the longer it takes
       look.w = Math.sqrt(90 / Math.max(0.1, Math.hypot(ty - yaw, tp - pitch)));
       look.y = ty;
@@ -4671,18 +4707,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       );
     }
     solve(P, t, { y: yaw, p: pitch, r: Math.sin(t * 0.5) * 0.02 - yaw * 0.08 });
-    // most blinks are quick; when nothing is going on, one in four is slow and contented
-    if (t > blink + blinkD) {
-      blink = t + 3.5 + R() * 6;
-      blinkD = R() < 0.25 && !life.act && !toy && st.walk < 0.1 ? 1.7 : 0.22;
-    }
-    const bu_ = clamp((t - blink) / blinkD),
-      bl =
-        t < blink
-          ? 0
-          : blinkD > 1
-            ? 0.94 * ss(0, 0.32, bu_) * (1 - ss(0.5, 1, bu_))
-            : Math.sin(bu_ * Math.PI),
+    const bl = idle.shut,
       b = t - boop,
       slow = b < 2.6 ? ss(0, 0.7, b) * (1 - ss(1.6, 2.6, b)) : 0;
     for (const u of eyeU) {
@@ -4690,53 +4715,30 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       u.uDil.value +=
         (Math.max(P.dil || 0, 0.22) + U.uEve.value * 0.35 - u.uDil.value) * (1 - Math.exp(-dt * 6));
       u.uLook.value.set(
-        clamp((toy || mark ? ca - yaw : look.y / 0.8 - yaw) * 0.3 - u.uSd.value * 0.02, -0.2, 0.2) * seen,
-        clamp(ptr.y * 0.06, -0.1, 0.1),
+        clamp((toy || mark ? ca - yaw : look.y / 0.8 - yaw) * 0.3 - u.uSd.value * 0.02, -0.2, 0.2) * seen + idle.gaze.x,
+        clamp(ptr.y * 0.06, -0.1, 0.1) + idle.gaze.y,
       );
-      u.uPupil.value = 0.42 + 0.05 * Math.sin(t * 0.6);
-    }
-    if (t > twitch) {
-      tw = t;
-      twitch = t + (R() < 0.3 ? 0.55 : 3 + R() * 7);
+      u.uPupil.value = idle.pupil;
     }
     physics(P, dt);
     const EX = PH.ear[0][0],
       EY = PH.ear[0][1];
     const EY_ = 0.6;
-    if (!reduce)
-      for (const L of ears) {
-        if (t > L.t) {
-          // now towards something, now at rest
-          const on = R() < 0.6;
-          L.y = on ? -0.12 + 0.5 * R() : 0;
-          L.x = on ? 0.16 * (R() - 0.5) : 0;
-          L.t = t + 0.7 + 4.5 * R();
-        }
-        const q = clamp(P.ey) * (1 - clamp(Math.abs(P.er) * 2)) * (1 - P.sq[1]),
-          w = 16,
-          m = 1 + 2 * w * dt + w * w * dt * dt;
-        L.vy = (L.vy + (L.y * q - L.py) * w * w * dt) / m;
-        L.vx = (L.vx + (L.x * q - L.px) * w * w * dt) / m;
-        L.py += L.vy * dt;
-        L.px += L.vx * dt;
-      }
-    for (const sd of [-1, 1]) {
+    for (const [i, sd] of [1, -1].entries()) {
       const er = P.er,
-        f =
-          t - tw < 0.45 && (Math.floor(tw * 10) % 2 ? 1 : -1) === sd
-            ? Math.sin(((t - tw) / 0.45) * Math.PI * 3) * (1 - (t - tw) / 0.45) * 0.24
-            : 0,
-        L = ears[sd > 0 ? 1 : 0],
-        lz =
-          0.62 *
-          ss(0.62, 0.97, Math.sin(t * 0.31 + (sd > 0 ? 0 : 2.4))) *
-          clamp(P.ey) *
-          (1 - clamp(Math.abs(P.er) * 2)),
-        ex = -slow * 0.12 - er * 0.3 + P.sq[1] * 0.4 + EX + L.px,
-        ey = f + lz + L.py + slow * 0.15 + er * 0.42 + P.sq[1] * EY_;
-      sd > 0
-        ? ((U.uEar.value.x = ex), (U.uEar.value.y = ey + EY))
-        : ((U.uEar.value.z = ex + P.ep * 0.55), (U.uEar.value.w = -ey - P.ep * 0.5 + EY));
+        L = idle.ears[i],
+        f = idle.snap(sd),
+        ex = -slow * 0.12 - er * 0.3 + P.sq[1] * 0.4 + EX + L.x + f * 0.16,
+        ey = slow * 0.15 + er * 0.42 + P.sq[1] * EY_ + L.y * 0.14 + f * 0.1;
+      if (sd > 0) {
+        U.uEar.value.x = ex;
+        U.uEar.value.y = ey + EY;
+        U.uEt.value.x = L.y + f * 0.55;
+      } else {
+        U.uEar.value.z = ex + P.ep * 0.55;
+        U.uEar.value.w = -ey - P.ep * 0.5 + EY;
+        U.uEt.value.y = L.y * (1 - P.ep) + f * 0.55;
+      }
     }
     U.uSq.value.set(...P.sq, 0);
     U.uLid.value = eyeU[0].uOpen.value;
@@ -4954,9 +4956,23 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       life.lash = 1;
       life.love *= 0.5;
     },
-    setLight(key, ambient) {
+    /** day: 1 in daylight, 0 at night; her pupils go by it */
+    setLight(key, ambient, day = 1) {
+      bright = day;
       U.uKC.value.set(...key);
       U.uAC.value.set(...ambient);
+    },
+    /** Something made a sound there (world position); loud 0..1. Her ears turn to it, and her head if it is loud. */
+    listen: (p, loud) => idle.listen(p, loud),
+    /** for tests */
+    idle,
+    /** told whenever some part of her meets something: (what, how hard 0..1) */
+    set onFeel(f) {
+      onFeel = f;
+    },
+    /** a blink, a twitch, a dream: worth drawing at full rate */
+    get stirring() {
+      return idle.active;
     },
     /** soles are lit from below while the viewer is under the floor */
     setBelow(v) {
