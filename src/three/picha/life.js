@@ -874,7 +874,7 @@ export class Life {
     this.queue = [...list];
     this.act = null;
     this.way = null;
-    this.idle = user ? -25 : 0;
+    this.idle = user ? -10 : 0;
     this.root.y = 0;
     this.next();
   }
@@ -956,16 +956,19 @@ export class Life {
     const own = this.den.think(n);
     if (own) return typeof own === 'string' ? this.plan([own]) : own();
     const stroll = () => {
-      const m = this.R();
-      this.walkTo(...this.spot(), [m % 0.1 < 0.035 ? 'stand' : this.R() < 0.75 ? 'sit' : 'loaf'], m < 0.4 ? 'stroll' : m < 0.85 ? 'walk' : 'trot');
+      const m = this.R(),
+        pause = this.R() < 0.45;
+      // a look round, and off again
+      if (pause) this.dwell = 3 + this.R() * 2.5;
+      this.walkTo(...this.spot(), [pause ? 'stand' : this.R() < 0.75 ? 'sit' : 'loaf'], m < 0.4 ? 'stroll' : m < 0.85 ? 'walk' : 'trot');
     };
     if (n === 'sleep') {
       this.dwell = 5;
       return pick(
         [
-          3,
+          1.5,
           () => {
-            this.dwell = 25 + this.R() * 30;
+            this.dwell = 14 + this.R() * 20;
           },
         ],
         [1, P('yawn', 'stretch', 'sit')],
@@ -973,8 +976,8 @@ export class Life {
     }
     if (n === 'sit')
       return pick(
-        [3, P('groom')],
-        [6, stroll],
+        [2, P('groom')],
+        [7, stroll],
         [2, P('loaf')],
         [1.5, P('yawn', 'lie')],
         [1, P('crouch', 'wiggle', 'pounce', 'sit')],
@@ -984,11 +987,11 @@ export class Life {
     if (n === 'crouch' || n === 'land') return pick([2, P('wiggle', 'pounce', 'sit')], [2, P('sit')]);
     if (n === 'knead') return pick([1, P('loaf')], [1, P('sleep')]);
     return pick(
-      [3, P('sleep')],
-      [2, P('groom')],
+      [1.7, P('sleep')],
+      [1.7, P('groom')],
       [1.5, P('knead', 'loaf')],
       [1.5, P('yawn', 'stretch', 'stand')],
-      [1, P('sit')],
+      [2, P('sit')],
     );
   }
   // ---- every frame, before the skeleton is solved
