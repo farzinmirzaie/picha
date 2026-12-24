@@ -40,6 +40,8 @@ export class Touch {
     this.wp = wp;
     this.wq = wq;
     this.solids = [];
+    /** how far she may go; the scene says so */
+    this.yard = { x: 0, z: 0.6, r: 4.1, home: 4.1 };
     this.loose = null;
     this.up = 0;
     this.v = new V();
@@ -276,7 +278,9 @@ export class Touch {
         cz = z - r.z,
         d = Math.hypot(cx, cz) || 0.01,
         ahead = (cx * dx + cz * dz) / D;
-      if (ahead < 0 || d > near || Math.hypot(way[0] - x, way[1] - z) < R || d - R > D) return;
+      // bound for a place right beside it (or for the thing itself): pass as close as that place is
+      R = Math.min(R, 0.97 * Math.hypot(way[0] - x, way[1] - z));
+      if (ahead < 0 || d > near || d - R > D) return;
       const side = (cx * dz - cz * dx) / D;
       if (Math.abs(side) >= R) return;
       near = d;
@@ -286,9 +290,37 @@ export class Touch {
         sa = Math.sin(a);
       out = [r.x + ((cx * ca - cz * sa) / d) * D, r.z + ((cx * sa + cz * ca) / d) * D];
     };
-    for (const s of this.solids) if (s.r < 9) look(s.x, s.z, s.r + 0.75);
+    for (const s of this.solids) if (s.r < 9) look(s.x, s.z, s.r + 1.1);
     if (this.loose && !chase && Math.hypot(this.loose.x - r.x, this.loose.z - r.z) > 1.5) look(this.loose.x, this.loose.z, 0.95);
     return out;
+  }
+  /** how far she can go straight ahead before she must stop. round: she is already walking round what stands there */
+  ahead(r, round) {
+    const s = Math.sin(r.yaw),
+      c = Math.cos(r.yaw),
+      Y = this.yard,
+      x = r.x - Y.x,
+      z = r.z - Y.z,
+      b = x * s + z * c,
+      q = b * b + Y.r * Y.r - x * x - z * z,
+      out = Math.hypot(x, z) > Y.r;
+    let most = out ? (b > 0 ? 0 : 9) : Math.sqrt(q) - b;
+    if (!round)
+      for (const o of this.solids) {
+        if (o.r > 9) continue;
+        const cx = o.x - r.x,
+          cz = o.z - r.z,
+          along = cx * s + cz * c,
+          R = o.r + 0.55,
+          lat = cx * c - cz * s;
+        // her nose is two ahead of her middle
+        if (along > 0 && Math.abs(lat) < R) most = Math.min(most, Math.max(0, along - Math.sqrt(R * R - lat * lat) - 2));
+      }
+    return most;
+  }
+  /** room for all of her at (x, z)? */
+  open(x, z) {
+    return this.solids.every((o) => o.r > 9 || Math.hypot(x - o.x, z - o.z) > o.r + 2.4);
   }
   /** the spot on a toy that a paw goes for: its near side, or the feathers below the bell */
   face(toy, rolls, side = 'L') {

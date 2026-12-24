@@ -96,6 +96,9 @@ export class Den {
     this.after = null;
     this.up = 0; // 0..1: settled in up there (tail kept on the cushion)
     this.cool = 40;
+    /** seconds until she next thinks of one of her other spots, and how long she stays at this one */
+    this.rest = 14;
+    this.stay = 0;
     /** what she is walking to, on, or using; the camera reads it */
     this.goal = null;
   }
@@ -249,6 +252,7 @@ export class Den {
       a = L.act,
       r = L.root;
     this.cool -= dt;
+    this.rest -= dt;
     this.up = clamp(this.up + dt * ((this.perch && !(a && a.n === 'hop')) || (a && a.dir < 0 && a.t < 0.6) ? 1.1 : -2.2));
     let pull = 0;
     if (a && a.n === 'claw') pull = pulse(a.t, 0.1, 0.5, a.d - 0.4, a.d) * (0.7 + 0.3 * Math.sin((a.t / REAR.beat) * TAU * 2));
@@ -302,9 +306,33 @@ export class Den {
       if (name === 'sit' && R < 0.7) return ['groom', 'loaf', 'lie', 'yawn'][Math.floor(L.R() * 4)];
       return null;
     }
+    // she has only just got here
+    if (this.stay && name !== 'stand' && !L.queue.length) {
+      L.dwell = this.stay * (0.8 + 0.6 * L.R());
+      this.stay = 0;
+      return () => {};
+    }
+    if (this.places?.haunts && this.rest < 0 && (name === 'sit' || name === 'stand') && R > 0.45)
+      return () => this.haunt();
     if (this.places && this.cool < 0 && (name === 'sit' || name === 'stand') && R < 0.3)
       return () => this.go(L.R() < 0.5 ? 'throne' : 'post');
     return null;
+  }
+  /** off to one of her own spots: a window, the water, the box, the sun */
+  haunt(name) {
+    const L = this.life,
+      r = L.root,
+      list = this.places.haunts.filter((h) => (name ? h.name === name : h.when() && h !== this.last));
+    if (!list.length) return false;
+    // whichever is near, more or less
+    const far = (h) => Math.hypot(h.x - r.x, h.z - r.z) * (0.5 + L.R()),
+      best = list.map((h) => [far(h), h]).sort((a, b) => a[0] - b[0])[0][1];
+    this.last = best;
+    this.rest = 25 + 40 * L.R();
+    const p = best.at ? best.at(r) : best;
+    L.errand(p.x, p.z, best.near, [...best.then], true);
+    this.stay = best.stay;
+    return true;
   }
   // ---- numbers on top of the pose
   overlay(P, a, t) {

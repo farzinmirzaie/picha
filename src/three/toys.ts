@@ -4,14 +4,14 @@
  */
 import * as THREE from 'three';
 import type { Picha } from './picha/picha';
-import { RUG, type Room } from './room';
+import { RUG, YARD, type Room } from './room';
 import { Workshop } from './solid';
 
 const R = 0.38;
 /** how far her nose is from where she stands once it is on the floor */
 const REACH = 2.45;
-/** she keeps her feet this far inside the rug */
-const STROLL = 3.7;
+/** the ball turns back this far out: a ball against the wall is no use to anyone */
+const FAR = YARD + 1.6;
 
 export type ToyRemark = 'treat' | 'bored';
 
@@ -68,6 +68,8 @@ export function createToys(picha: Picha, room: Room, o: {
   let dotOn = false;
   let dotAlone = 0;
   let clock = 0;
+  /** how far it has rolled since its last tick: wool has a grain */
+  let rolled = 0;
 
   let snack: 'none' | 'falling' | 'there' = 'none';
   const plate = new THREE.Vector3();
@@ -80,13 +82,6 @@ export function createToys(picha: Picha, room: Room, o: {
     picha.setPrey(what === 'ball' ? at : what === 'dot' ? dot : null);
     // the chase is over: do not wander off mid-stride
     if (!what && picha.pose === 'walk') picha.goTo(picha.root.x, picha.root.z, 1, ['sit']);
-  };
-  /** the nearest spot she may stand on */
-  const onRug = (p: THREE.Vector3, most = STROLL) => {
-    const x = p.x - RUG.x;
-    const z = p.z - RUG.z;
-    const k = Math.min(1, most / (Math.hypot(x, z) || 1));
-    return p.set(RUG.x + x * k, p.y, RUG.z + z * k);
   };
   const floorAt = (ndc: THREE.Vector2, cam: THREE.Camera, y = 0) => {
     ray.setFromCamera(ndc, cam);
@@ -111,11 +106,24 @@ export function createToys(picha: Picha, room: Room, o: {
       const x = at.x - RUG.x;
       const z = at.z - RUG.z;
       const r = Math.hypot(x, z) || 1;
-      if (r > 4.4) {
-        const pull = Math.min(24, (r - 4.4) * 13) * dt;
+      if (r > FAR) {
+        const pull = Math.min(24, (r - FAR) * 13) * dt;
         speed.x -= (x / r) * pull;
         speed.z -= (z / r) * pull;
         speed.multiplyScalar(Math.exp(-dt * 0.9));
+      }
+      // nor does it stay behind the furniture
+      for (const s of room.places.solids) {
+        if (s.r > 9 || s.r < 1) continue;
+        const dx = at.x - s.x;
+        const dz = at.z - s.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const l = Math.hypot(s.x, s.z);
+        if (d > s.r + 1.3 || (dx * s.x + dz * s.z) / l < 0) continue;
+        // round it, on the side it is on, and back into the room
+        const side = Math.sign(dx * s.z - dz * s.x) || 1;
+        speed.x += ((s.z / l) * side * 9 - (s.x / l) * 3) * dt;
+        speed.z += ((-s.x / l) * side * 9 - (s.z / l) * 3) * dt;
       }
       at.addScaledVector(speed, dt);
       if (at.y < ground()) {
@@ -155,7 +163,6 @@ export function createToys(picha: Picha, room: Room, o: {
 
   return {
     group,
-    onRug,
     floorAt,
     get dotOn() {
       return dotOn;
@@ -179,7 +186,7 @@ export function createToys(picha: Picha, room: Room, o: {
     },
     drag(ndc: THREE.Vector2, cam: THREE.Camera) {
       const p = floorAt(ndc, cam, 1);
-      if (p) hand.copy(onRug(p, 5.4)).setY(1);
+      if (p) hand.copy(room.clear(p, R, FAR - 0.6)).setY(1);
       energy = 26;
       interest = 7;
     },
@@ -189,15 +196,15 @@ export function createToys(picha: Picha, room: Room, o: {
       if (tapped) this.toss(3.2);
       else {
         speed.setY(0);
-        speed.clampLength(0, 10.5).setY(Math.min(4, speed.length() * 0.3));
+        speed.clampLength(0, 15).setY(Math.min(4, speed.length() * 0.3));
       }
     },
     /** throw it for the visitor: past her, somewhere she can see it */
-    toss(force = 6.5) {
+    toss(force = 8.5) {
       const a = picha.root.yaw + (Math.random() - 0.5) * 2;
       speed.set(Math.sin(a) * force, force * 0.7, Math.cos(a) * force);
-      // from the far edge it comes back over the rug instead
-      if (tmp.copy(at).sub(new THREE.Vector3(RUG.x, 0, RUG.z)).dot(speed) > 9) {
+      // from the far side it comes back over the rug instead
+      if (Math.hypot(at.x, at.z) > 8 && at.dot(speed) > at.y * speed.y) {
         speed.x *= -1;
         speed.z *= -1;
       }
@@ -217,7 +224,7 @@ export function createToys(picha: Picha, room: Room, o: {
       dotAlone = 9;
       if (on) {
         dot.set(...picha.toWorld([0.8, 0.06, 3.2]));
-        onRug(dot, 4.4);
+        room.clear(dot, 0.4);
         dotAim.copy(dot);
         interest = hush = 0;
       }
@@ -226,7 +233,7 @@ export function createToys(picha: Picha, room: Room, o: {
     point(ndc: THREE.Vector2, cam: THREE.Camera) {
       const p = floorAt(ndc, cam);
       if (!p) return;
-      dotAim.copy(onRug(p, 4.6)).setY(0.06);
+      dotAim.copy(room.clear(p, 0.3, YARD + 1.5)).setY(0.06);
       dotAlone = 0;
     },
     /** Drop a treat where she can walk to it in full view; if one is lying there, remind her. */
@@ -240,13 +247,12 @@ export function createToys(picha: Picha, room: Room, o: {
       let best = -Infinity;
       for (let i = 0; i < 40; i++) {
         const a = Math.random() * 6.2832;
-        const r = Math.sqrt(Math.random()) * 4;
-        const px = RUG.x + Math.sin(a) * r;
-        const pz = RUG.z + Math.cos(a) * r;
+        const r = 3 + Math.random() * 4;
+        const { x: px, z: pz } = room.clear(tmp.set(x + Math.sin(a) * r, 0, z + Math.cos(a) * r), 1.6);
         const d = Math.hypot(px - x, pz - z);
         const ahead = Math.cos(Math.atan2(px - x, pz - z) - yaw);
         const shown = ((px - x) * (cam.position.x - x) + (pz - z) * (cam.position.z - z)) / (d * 16 || 1);
-        const score = ahead * 1.5 + shown - Math.abs(d - 4) - (Math.hypot(px - at.x, pz - at.z) < 1.1 ? 2 : 0);
+        const score = ahead * 1.5 + shown - Math.abs(d - 5) - (Math.hypot(px - at.x, pz - at.z) < 1.1 ? 2 : 0);
         if (score > best) {
           best = score;
           plate.set(px, 0, pz);
@@ -271,7 +277,11 @@ export function createToys(picha: Picha, room: Room, o: {
       room.uniforms.uBall.value.set(at.x, at.y, at.z, R);
 
       // she hears it roll
-      if (flat > 1 && !held && Math.floor(clock * 2.5) !== Math.floor((clock - dt) * 2.5)) o.onContact('roll', Math.min(1, flat / 7), at);
+      rolled += flat * dt;
+      if (flat > 1 && rolled > (held ? 0.55 : 1.1)) {
+        rolled = 0;
+        o.onContact('roll', Math.min(1, flat / 9), at);
+      }
       if (flat > 1.2 && energy > 0) interest = Math.max(interest, 4);
       energy = Math.max(0, energy - dt);
       if (watching === 'ball' && interest > 0 && interest <= dt && energy === 0) o.onSay('bored');
@@ -289,9 +299,9 @@ export function createToys(picha: Picha, room: Room, o: {
           // now after a moment and now after long enough for her to pounce
           const k = Math.floor((Math.floor(clock / 1.5) * 2) / 3);
           const a = k * 2.4;
-          const r = 1.6 + 2.4 * Math.abs(Math.sin(k * 1.7));
+          const r = 2 + 7 * Math.abs(Math.sin(k * 1.7));
           dotAim.set(RUG.x + Math.sin(a) * r, 0.06, RUG.z + 0.8 + Math.cos(a) * r);
-          onRug(dotAim, 3.8);
+          room.clear(dotAim, 1.5);
         }
         dot.lerp(dotAim, 1 - Math.exp(-dt * (dotAlone > 2.5 ? 6 : 22)));
         const shake = 0.02;

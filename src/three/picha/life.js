@@ -902,15 +902,7 @@ export class Life {
       const r = this.root,
         a = r.yaw;
       let L = o.far ?? 2.7;
-      const from = Math.hypot(r.x, r.z - 0.6),
-        off = (l) => {
-          const x = r.x + Math.sin(a) * l,
-            z = r.z + Math.cos(a) * l - 0.6,
-            d = Math.hypot(x, z);
-          return (Math.abs(x) > 5 || Math.abs(z) > 4 || d > 4.4) && d > from - l * 0.8; // stay on the rug, or head for it
-        };
-      while (L > 0 && off(L)) L -= 0.1;
-      L = Math.max(0, L);
+      L = Math.max(0, Math.min(L, this.touch.ahead(r)));
       this.feet.leap(Math.sin(a) * L, Math.cos(a) * L);
     }
   }
@@ -934,9 +926,17 @@ export class Life {
     if (this.st.name !== 'walk') [this.gt, this.gr] = [mood === 'trot' ? 1 : 0, mood === 'run' ? 1 : 0];
   }
   spot() {
-    const a = this.R() * 6.283,
-      k = 0.6 + 0.4 * this.R();
-    return [Math.cos(a) * 4.2 * k, Math.sin(a) * 2.9 * k + 0.6];
+    const Y = this.touch.yard,
+      r = this.root;
+    let p;
+    // mostly about her rug, now and then right across the room; a proper walk, but not a march
+    for (let i = 0; i < 14; i++) {
+      const a = this.R() * 6.283,
+        k = Math.sqrt(0.08 + 0.92 * this.R()) * (this.R() < 0.45 ? Y.home : Y.r),
+        l = Math.hypot((p = [Y.x + Math.cos(a) * k, Y.z + Math.sin(a) * k])[0] - r.x, p[1] - r.z);
+      if (l > Math.min(3, Y.r * 0.6) && l < 13 && this.touch.open(p[0], p[1])) break;
+    }
+    return p;
   }
   think() {
     const n = this.st.name,
@@ -1081,12 +1081,13 @@ export class Life {
       for (let i = 0; i < 6; i++) {
         const q = this.spot(),
           l = Math.hypot(q[0] - r.x, q[1] - r.z),
-          s = Math.min(l, 4) - 1.6 * Math.abs(wrap(Math.atan2(q[0] - r.x, q[1] - r.z) - r.yaw));
+          s = Math.min(l, 6) - 2.2 * Math.abs(wrap(Math.atan2(q[0] - r.x, q[1] - r.z) - r.yaw));
         if (s > best) [best, this.way] = [s, q];
       }
       this.setOff(this.mood);
     }
-    const [tx, tz] = this.touch.steer(r, this.way, this.hunting),
+    const to = this.touch.steer(r, this.way, this.hunting),
+      [tx, tz] = to,
       dx = tx - r.x,
       dz = tz - r.z,
       d = Math.hypot(dx, dz),
@@ -1112,16 +1113,9 @@ export class Life {
     const most = Math.min(PUSH.turn, PUSH.grip / Math.max(this.v, 1)) * (calm ? 0.5 : prowl ? 0.6 : 1);
     if (a > 0.1) v = Math.min(v, Math.max(0.8, (0.85 * most * d) / (2 * Math.sin(Math.min(a, 1.57)))));
     if (a > 1.1) v = Math.min(v, mix(3, 0.6, ss(1.1, 1.9, a)));
-    // the rug is where she plays: she does not shoot off the edge of it
-    if (hunting) {
-      const x = r.x,
-        z = r.z - 0.6,
-        s = Math.sin(r.yaw),
-        c = Math.cos(r.yaw),
-        b = x * s + z * c,
-        q = b * b + 4.1 * 4.1 - x * x - z * z;
-      v = Math.min(v, q <= 0 ? (b > 0 ? 0 : 6) : reach(Math.sqrt(q) - b, 0));
-    }
+    // in full chase she still stops for the wall and the furniture
+    this.round = to !== this.way;
+    if (hunting) v = Math.min(v, reach(this.touch.ahead(r, this.round), 0));
     if (this.halt || there) v = 0;
     const was = this.v;
     // the push builds up over a step, it is not there at once
@@ -1168,7 +1162,7 @@ export class Life {
     }
     // she arrives facing it
     if (sent && there && a < 0.25 && this.v < 3) this.wt = 99;
-    if ((!sent && !hunting && d < (on ? 1 : near + 0.12)) || this.wt > 16) {
+    if ((!sent && !hunting && d < (on ? 1 : near + 0.12)) || this.wt > 32) {
       this.wt = 0;
       this.way = null;
       if (this.queue.length || (this.auto && this.idle > 0)) {
@@ -1249,24 +1243,25 @@ export class Life {
   }
   // ---- the playground: things the room asks of her (used through picha.goTo / picha.setPrey)
   /** Walk to a spot, stop `near` short of it, then do `then`. */
-  errand(x, z, near, then) {
-    this.hear();
-    if (this.den.hold(() => this.errand(x, z, near, then))) return;
-    this.brisk = true;
+  errand(x, z, near, then, own) {
+    if (!own) this.hear();
+    if (this.den.hold(() => this.errand(x, z, near, then, own))) return;
+    this.brisk = !own;
     // called, or off to her things, she trots; for a treat she may well run
-    this.walkTo(x, z, then, then.includes('sniff') && this.R() < 0.45 ? 'run' : 'trot');
+    this.walkTo(x, z, then, own ? (this.R() < 0.4 ? 'stroll' : 'walk') : then.includes('sniff') && this.R() < 0.45 ? 'run' : 'trot');
     this.errandWay = this.way;
     this.errandAt = [x, z];
+    this.drinks = then.includes('drink');
+    if (this.drinks) then.splice(then.indexOf('drink'), 1, 'sniff');
     this.near = near;
     this.wt = 0;
     this.hold = 0;
     this.idle = -25;
     this.root.y = 0;
   }
-  /** at the edge of the rug and facing off it */
+  /** nowhere left to go, the way she faces */
   atEdge() {
-    const r = this.root;
-    return Math.hypot(r.x, r.z - 0.6) > 3.8 && r.x * Math.sin(r.yaw) + (r.z - 0.6) * Math.cos(r.yaw) > 0;
+    return this.touch.ahead(this.root, this.round) < 0.35;
   }
   /** Like play(), for something that runs along the floor: she walks after it first. */
   hunt(dt, settled) {
@@ -1296,7 +1291,7 @@ export class Life {
       ready &&
       this.toyT > 0.25 &&
       (d > 4.3 || (w > 1.3 && d > 1.6)) &&
-      Math.hypot(this.toy.x, this.toy.z - 0.6) < 4.6
+      Math.hypot(this.toy.x - this.touch.yard.x, this.toy.z - this.touch.yard.z) < this.touch.yard.r + 2.2
     ) {
       this.toyT = 0;
       this.way = [this.toy.x, this.toy.z];

@@ -5,10 +5,10 @@
  */
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RUG } from './room';
+import { RUG, YARD } from './room';
 
-/** how far from the middle of the rug the camera may look, walking freely */
-const REACH = 9.5;
+/** how far from the middle of the room the camera may look, walking freely */
+const REACH = YARD;
 
 export function createHandheld(cam: THREE.PerspectiveCamera, ctl: OrbitControls, canvas: HTMLCanvasElement, signal: AbortSignal, onUse: () => void) {
   /** the free camera: it stays where you put it, and everything you do is about the view */

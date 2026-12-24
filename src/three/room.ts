@@ -11,8 +11,10 @@ import type { Picha } from './picha/picha';
 import { CUSHION, NOISE, PROPS, SHELL, Workshop, solidMaterial, tau } from './solid';
 
 /** the rug: centre and radius; the floorboards lie this much lower */
-export const RUG = { x: 0, z: 0.5, r: 5.6, up: 0.1 };
-const WALL = 15.5;
+export const RUG = { x: 0, z: 0.5, r: 7.4, up: 0.1 };
+const WALL = 22;
+/** she may stand anywhere within this of the middle: the rest of the way to the wall is for her nose and her tail */
+export const YARD = 17;
 
 export type PropName = 'throne' | 'post' | 'box' | 'basket' | 'bowls';
 interface Prop {
@@ -25,18 +27,18 @@ interface Prop {
   h: number;
 }
 // Laid out as the visitor first sees it: `deep` is away from the camera behind her, `side` is to the right.
-// Her tail reaches 8.8 from the middle of the rug when she turns at its edge, so nothing stands closer than 9.
+// The middle is left open for her to run in: nothing stands closer than 12.
 const put = (name: PropName, deep: number, side: number, r: number, h: number, turn = 0): Prop => {
   const x = -0.507 * deep + 0.862 * side;
   const z = -0.862 * deep - 0.507 * side + RUG.z;
   return { name, x, z, yaw: Math.atan2(-x, RUG.z - z) + turn, r, h };
 };
 const LAYOUT: Prop[] = [
-  put('throne', 11.5, -3.2, 2.5, 5, 0.04),
-  put('post', 10.6, 3.6, 1.45, 7),
-  put('box', 6.6, 9.2, 1.9, 2.4, 0.5),
-  put('basket', 5.6, -8.9, 1.2, 1.5),
-  put('bowls', -10.6, -4.4, 1.3, 0.5),
+  put('throne', 15.4, -4.1, 2.5, 5, 0.04),
+  put('post', 14.2, 4.7, 1.45, 7),
+  put('box', 8.6, 12.6, 1.9, 2.4, 0.5),
+  put('basket', 7.4, -12.4, 1.2, 1.5),
+  put('bowls', -13.4, -6.2, 1.3, 0.5),
 ];
 
 // ---- what she can stand on. Heights are world heights; the mesh and her paws read the same formulas.
@@ -178,10 +180,11 @@ function furnish() {
   return w.done();
 }
 
+const SCALLOPS = 94;
 /** One sheet: the rug, its rolled edge, a step down, and floorboards to the horizon. */
 function layFloor() {
-  const N = 288;
-  const rim = (a: number) => RUG.r + 0.07 * Math.abs(Math.cos(a * 36));
+  const N = 376;
+  const rim = (a: number) => RUG.r + 0.07 * Math.abs(Math.cos(a * SCALLOPS / 2));
   // radius (share of the rim, then plain distance), height, 1 = rug
   const rows: [number, number, number, number][] = [
     [0, 0, 0, 1],
@@ -217,6 +220,8 @@ function layFloor() {
 }
 
 const f = (n: number) => n.toFixed(3);
+/** alcove, window, alcove, window... so an even number */
+const BAYS = 14;
 
 const floorFrag = (shadow: string, n: number) => `${shadow}${NOISE}
 uniform vec3 uRug,uWeave,uTrim,uShade,uWood,uBeam,uGlow,uLow,uSky,uDusk;uniform vec4 uBl[${n}],uBall,uSnack,uTap;uniform vec3 uDot;uniform vec2 uAt;uniform float uNight;varying vec3 W;varying float G;
@@ -226,14 +231,14 @@ float paw(vec2 p){float d=toe(p,vec2(0.,-.18),vec2(.34,.28));d=min(d,toe(p,vec2(
 float blot(vec2 c,float r,float h){vec2 e=vec2(.663,-.748)*h*1.04,q=W.xz-c;float t=clamp(dot(q,e)/dot(e,e),0.,1.);float d=length(q-e*t)-r;return 1.-smoothstep(-.35-.3*t,.12+.5*t,d);}
 void main(){vec3 V=normalize(cameraPosition-W);vec2 p=W.xz-vec2(${f(RUG.x)},${f(RUG.z)});float r=length(p),near=length(W.xz-uAt);vec3 c;
  if(G>.5){
-  float a=atan(p.y,p.x),R=${f(RUG.r)}+.07*abs(cos(a*36.)),w=fwidth(r)*.75+.004;
+  float a=atan(p.y,p.x),R=${f(RUG.r)}+.07*abs(cos(a*${f(SCALLOPS / 2)})),w=fwidth(r)*.75+.004;
   // the pile leans, so what you see is the noise a little way down the line of sight
   float fine=1.-smoothstep(.02,.09,fwidth(r));vec2 q=W.xz-V.xz/max(V.y,.25)*.035;
   float lie=nn(W.xz*.9+3.)*.65+nn(W.xz*2.7)*.35,tuft=mix(.5,nn(q*21.+nn(q*5.)*2.),fine),deep=mix(.5,nn(W.xz*21.+nn(W.xz*5.)*2.),fine);
   c=mix(uRug,uWeave,.12+.76*smoothstep(.25,.75,lie));
-  float seg=6.28318/24.,k=mod(a+seg*.5,seg)-seg*.5;vec2 s=vec2(k*4.55,r-4.55)/.36;s=-s;float pw=fwidth(s.y)+.05;
+  float seg=6.28318/32.,k=mod(a+seg*.5,seg)-seg*.5;vec2 s=vec2(k*${f(RUG.r - 1.1)},r-${f(RUG.r - 1.1)})/.38;s=-s;float pw=fwidth(s.y)+.05;
   c=mix(c,mix(uWeave,vec3(1.),.42),(1.-smoothstep(-pw,pw,paw(s)+(tuft-.5)*.25))*.85);
-  float j=(tuft-.5)*.05,b=1.-smoothstep(.035,.035+w,abs(r+j-5.22));b=max(b,1.-smoothstep(.022,.022+w,abs(r+j-3.86)));b=max(b,smoothstep(R-.14-w,R-.14+w,r+j));
+  float j=(tuft-.5)*.05,b=1.-smoothstep(.035,.035+w,abs(r+j-${f(RUG.r - 0.4)}));b=max(b,1.-smoothstep(.022,.022+w,abs(r+j-${f(RUG.r - 1.84)})));b=max(b,smoothstep(R-.14-w,R-.14+w,r+j));
   c=mix(c,uTrim,b*.92);
   c*=.62+.42*tuft+.20*(tuft-deep)+.10*lie;
   c+=c*(.32*pow(1.-max(V.y,0.),3.)); // velvet lights up along the edge of sight
@@ -251,11 +256,11 @@ void main(){vec3 V=normalize(cameraPosition-W);vec2 p=W.xz-vec2(${f(RUG.x)},${f(
   c=mix(c,uLow*mix(.95,.6,uNight),.34*pow(1.-max(V.y,0.),4.));
   // waxed boards: the windows and the lamps stand in them, blurred and upside down
   {vec3 k=reflect(-V,normalize(vec3((nn(W.xz*3.)-.5)*.03,1.,(nn(W.zx*3.+9.)-.5)*.03)));float A=dot(k.xz,k.xz)+1e-5,B=dot(W.xz,k.xz),t=(-B+sqrt(max(0.,B*B-A*(dot(W.xz,W.xz)-${f(WALL * WALL)}))))/A;vec3 h=W+k*t;
-   float bay=6.28318/10.,a=atan(h.x,h.z)-atan(-.507,-.862)+bay*.5+6.28318,s=smoothstep(2.,14.,t)*.6+.12;vec2 g=vec2((bay*.5-mod(a,bay))*${f(WALL)},h.y);
+   float bay=6.28318/${f(BAYS)},a=atan(h.x,h.z)-atan(-.507,-.862)+bay*.5+6.28318,s=smoothstep(2.,14.,t)*.6+.12;vec2 g=vec2((bay*.5-mod(a,bay))*${f(WALL)},h.y);
    float o=max(g.y>3.75?length(g-vec2(0.,3.75))-2.1:abs(g.x)-2.1,.62-g.y),pane=step(.5,mod(floor(a/bay),2.));
    float fr=.05+.55*pow(1.-max(V.y,0.),4.);vec3 sky=mix(uDusk,uSky,clamp((h.y-1.)/6.,0.,1.));
    c+=sky*mix(.8,.34,uNight)*pane*(1.-smoothstep(-s,s,o))*fr*(.85+.15*grain);
-   vec2 l=vec2(abs(abs(g.x)-4.87),h.y-4.3);c+=uGlow*exp(-dot(l,l)*.7)*fr*1.6;}
+   vec2 l=vec2(abs(abs(g.x)-${f((Math.PI * WALL) / BAYS)}),h.y-4.3);c+=uGlow*exp(-dot(l,l)*.7)*fr*1.6;}
   float out_=length(W.xz);c*=1.-.45*smoothstep(${f(WALL - 2.2)},${f(WALL)},out_)*smoothstep(-.1,.2,dot(W.xz,-V.xz));
  }
  // daylight through a tall window (moonlight after dark)
@@ -271,7 +276,7 @@ void main(){vec3 V=normalize(cameraPosition-W);vec2 p=W.xz-vec2(${f(RUG.x)},${f(
  dark*=1.-.55*uSnack.w*(1.-smoothstep(.1,.34,length(W.xz-uSnack.xz)));
  dark*=mix(.47,1.,key);
  vec3 tint=uShade/max(max(uShade.r,uShade.g),uShade.b);
- c*=mix(tint*.35,vec3(1.),dark);c*=.94+uBeam*lit*key;c*=1.+uGlow*.55*smoothstep(15.,4.,length(W.xz));
+ c*=mix(tint*.35,vec3(1.),dark);c*=.94+uBeam*lit*key;c*=1.+uGlow*.55*smoothstep(${f(WALL)},5.,length(W.xz));
  // where you asked her to go
  if(uTap.w>0.){float t=1.-uTap.w,d=length(W.xz-uTap.xy),w=fwidth(d);c+=(uTrim*.9+.15)*uTap.w*((1.-smoothstep(.03,.05+w,abs(d-.2-.55*t)))+.8*(1.-smoothstep(-.1,.1,paw((W.xz-uTap.xy)*vec2(1.,-1.)/.34))));}
  if(uDot.z>0.){float d=distance(W.xz,uDot.xy);c+=uDot.z*(vec3(1.,.02,.05)*(1.3*smoothstep(.13,.06,d)+.5*exp(-d*d*14.))+vec3(.9,.7,.7)*smoothstep(.08,.02,d));}
@@ -279,7 +284,6 @@ void main(){vec3 V=normalize(cameraPosition-W);vec2 p=W.xz-vec2(${f(RUG.x)},${f(
 #include <colorspace_fragment>
 }`;
 
-const BAYS = 10;
 const WALL_FRAG = `${NOISE}
 uniform vec3 uTop,uLow,uHalo,uRug,uTrim,uSky,uDusk,uHill,uGlow,uShade;uniform float uNight,uT;varying vec3 W;
 float arch(vec2 p,float w,float y){return max(p.y>y?length(p-vec2(0.,y))-w:abs(p.x)-w,.62-p.y);}
@@ -308,7 +312,7 @@ void main(){
    k=mix(uDusk,uSky,smoothstep(.12,.95,h));
    float cl=nn(vec2(az*7.+uT*.021,h*9.))*.6+nn(vec2(az*17.+uT*.034,h*22.))*.4;k=mix(k,vec3(1.,.96,.95),smoothstep(.52,.78,cl)*.6*(1.-uNight));
    if(uNight>.5){vec2 s=vec2(az*34.,h*26.),i=floor(s);float e=hh(i);if(e>.8){vec2 o=fract(s)-.5-(vec2(hh(i+7.),hh(i+3.))-.5)*.6;k+=vec3(1.,.92,.8)*exp(-dot(o,o)*160.)*(e-.7)*3.*(.75+.25*sin(uT*(1.+3.*hh(i+5.))+e*60.));}
-    vec2 m=vec2(mod(az+.1,1.2566)-.63,(h-.72)*.62);float r=length(m);k=mix(k,vec3(1.,.93,.8),smoothstep(.052,.047,r)*smoothstep(.040,.046,length(m-vec2(.022,.012))));k+=vec3(.5,.4,.45)*.35*exp(-r*r*70.);}
+    vec2 m=vec2(mod(az-atan(-.507,-.862),2.*bay)-bay,(h-.72)*.62);float r=length(m);k=mix(k,vec3(1.,.93,.8),smoothstep(.052,.047,r)*smoothstep(.040,.046,length(m-vec2(.022,.012))));k+=vec3(.5,.4,.45)*.35*exp(-r*r*70.);}
    float hl=.12+.06*sin(az*5.)+.03*sin(az*11.+1.);k=mix(k,mix(uHill,uDusk,.45),smoothstep(-.008,.008,hl+.05*sin(az*3.+2.)-h));k=mix(k,uHill,smoothstep(-.006,.006,hl*.62-h));
    vec3 fr=mix(uLow,vec3(1.,.84,.92),mix(.62,.05,uNight));float b=min(abs(p.x),min(abs(y-yc),abs(y-2.1)));if(y>yc)b=min(b,abs(length(p-vec2(0.,yc))-1.35));b=min(b,abs(d+.02)-.05);
    k=mix(k,fr*(.86+.14*smoothstep(-.05,.05,p.x)),1.-smoothstep(.065,.065+px,b));
@@ -367,7 +371,7 @@ export function createRoom(picha: Picha) {
     uOn: { value: 0 },
   };
   const wall = new THREE.Mesh(
-    new THREE.CylinderGeometry(WALL, WALL, 16.1, 96, 1, true),
+    new THREE.CylinderGeometry(WALL, WALL, 16.1, 132, 1, true),
     new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: u, vertexShader: PASS, fragmentShader: WALL_FRAG }),
   );
   wall.position.y = 7.95;
@@ -487,8 +491,30 @@ export function createRoom(picha: Picha) {
       return WALL - d;
     } },
   ];
+  /** the middle of a window, on the wall */
+  const pane = (n: number) => {
+    const a = Math.atan2(-0.507, -0.862) + ((2 * n + 1) * tau) / BAYS;
+    return { x: Math.sin(a) * WALL, z: Math.cos(a) * WALL };
+  };
+  const bowlAt = (s: number) => ({ x: bowls.x + Math.cos(bowls.yaw) * s * 0.58, z: bowls.z - Math.sin(bowls.yaw) * s * 0.58 });
+  /** the bowl on her side, so that she never reaches across the other one */
+  const bowlFor = (from: { x: number; z: number }) => {
+    const [a, b] = [bowlAt(1), bowlAt(-1)];
+    return Math.hypot(a.x - from.x, a.z - from.z) < Math.hypot(b.x - from.x, b.z - from.z) ? a : b;
+  };
+  /** for tests and for the page's own needs: where she likes to go when nobody asks */
+  const haunts = [
+    // out of the window, for as long as it takes
+    ...[0, 2, 4, 6].map((n) => ({ name: 'window', ...pane(n), near: WALL - YARD + 0.4, then: ['sit'], stay: 14, when: () => true })),
+    { name: 'water', ...bowlAt(1), at: bowlFor, near: 2.5, then: ['crouch', 'drink', 'sit'], stay: 0, when: () => true },
+    { name: 'box', x: box.x, z: box.z, near: 4.1, then: ['sit'], stay: 6, when: () => true },
+    // the patch of sun on the rug, while there is one
+    { name: 'sun', x: 0.5, z: 1.7, near: 0.5, then: ['lie'], stay: 16, when: () => u.uNight.value < 0.5 && u.uBeam.value.x > 0.2 },
+  ];
   const places = {
     solids,
+    yard: { x: RUG.x, z: RUG.z, r: YARD, home: RUG.r - 1.8 },
+    haunts,
     throne: { x: throne.x, z: throne.z, yaw: throne.yaw, front: SEAT.d },
     post: { x: post.x, z: post.z, yaw: POST.side, r: POST.r },
   };
@@ -497,6 +523,30 @@ export function createRoom(picha: Picha) {
     group,
     places,
     ground,
+    /** the nearest spot to p where there is room to stand: inside the walls, clear of the furniture by `gap` */
+    clear(p: THREE.Vector3, gap = 2.1, most = YARD) {
+      for (let k = 0; k < 4; k++) {
+        for (const s of solids) {
+          if (s.r > 9) continue;
+          const dx = p.x - s.x;
+          const dz = p.z - s.z;
+          const d = Math.hypot(dx, dz);
+          if (d >= s.r + gap) continue;
+          // behind it, or right on it: out into the room rather than against the wall
+          const l = Math.hypot(s.x, s.z) || 1;
+          const [ux, uz] = d < 0.4 || (dx * s.x + dz * s.z) / l > 0.3 * d ? [-s.x / l, -s.z / l] : [dx / d, dz / d];
+          p.x = s.x + ux * (s.r + gap);
+          p.z = s.z + uz * (s.r + gap);
+        }
+        const r = Math.hypot(p.x - RUG.x, p.z - RUG.z);
+        if (r > most) {
+          p.x = RUG.x + ((p.x - RUG.x) * most) / r;
+          p.z = RUG.z + ((p.z - RUG.z) * most) / r;
+        }
+      }
+      return p;
+    },
+    bowlFor,
     uniforms: u,
     /** shared by the toys, so they are lit alike */
     material,

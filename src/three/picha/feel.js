@@ -56,7 +56,8 @@ export class Feel {
       if (this.tick('knead', life.press / Math.PI)) tell('knead', 0.6);
     } else delete this.beat.knead;
     if (a?.n === 'sniff' && a.t > 1.8 && a.t < a.d - 1.5) {
-      if (this.tick('bite', (a.t * 14) / (Math.PI * 2))) tell('bite', 0.6);
+      // at the water she laps, at anything else she chews
+      if (this.tick('bite', (a.t * 14) / (Math.PI * 2))) tell(life.drinks ? 'lap' : 'bite', 0.6);
     } else delete this.beat.bite;
   }
 }

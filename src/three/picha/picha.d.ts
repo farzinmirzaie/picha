@@ -15,7 +15,7 @@ export interface PichaPart {
   note: string;
 }
 /** paws on the floor, pushing off, coming down, claws in the rope, kneading, teeth in a treat */
-export type PichaTouch = 'step' | 'leap' | 'land' | 'claw' | 'knead' | 'bite';
+export type PichaTouch = 'step' | 'leap' | 'land' | 'claw' | 'knead' | 'bite' | 'lap';
 export type PichaZone = 'head' | 'back' | 'hips' | 'belly' | 'paw' | 'tail';
 /** kg for weight, cm for the rest */
 export interface PichaMeasurements {
@@ -61,8 +61,8 @@ export interface Picha {
   setToy(position: Vector3 | null): void;
   onBat: () => void;
   // ---- for the playground around her ----
-  /** Walk to a spot on the floor, stop `near` short of it, then do `then` in order ('sniff' eats what is there). */
-  goTo(x: number, z: number, near?: number, then?: (PichaAct | 'sniff')[]): void;
+  /** Walk to a spot on the floor, stop `near` short of it, then do `then` in order ('sniff' eats what is there, 'drink' laps it up). */
+  goTo(x: number, z: number, near?: number, then?: (PichaAct | 'sniff' | 'drink')[]): void;
   /** Like setToy, for something on the floor: she walks after it when it gets away. */
   setPrey(position: Vector3 | null): void;
   // ---- her furniture ----
@@ -75,6 +75,10 @@ export interface Picha {
   settle(places: {
     throne: { x: number; z: number; yaw: number; front: number };
     post: { x: number; z: number; yaw: number; r: number };
+    /** how far she may go: a circle; `home` is the part of it she spends most time on. Default: a small rug. */
+    yard?: { x: number; z: number; r: number; home: number };
+    /** where she goes when nobody asks: stop `near` short of it, facing it, do `then`, stay there at least `stay` seconds */
+    haunts?: { name: string; x: number; z: number; at?: (from: { x: number; z: number }) => { x: number; z: number }; near: number; then: string[]; stay: number; when: () => boolean }[];
     /** what she must not walk, sit or swing her tail through: distance of p from it (negative inside), n = the way out; r: how far from (x, z) it reaches */
     solids?: { name: string; x: number; z: number; r: number; sd: (p: Vector3, n: Vector3) => number }[];
   }): void;

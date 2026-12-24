@@ -681,7 +681,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     wq[i].copy(f(d, x)).multiply(f(bd, bx).invert());
   };
   const seg = (a, b) => bind[ID[b]].clone().sub(bind[ID[a]]);
-  const LM = {};
+  const LM = {},
+    LF = {};
   function limb(s, up, mid, ank, paw, foot, pole, bpole) {
     // two-bone IK above a posed foot: the paw never slides
     const iu = ID[up + s],
@@ -728,16 +729,19 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         pw.copy(an).sub(ad);
       }
     }
+    if (up === 'fem')
+      // the paw is in front of the hip or behind it; changing its mind takes a moment, or the knee snaps over
+      LF[s] = mix(LF[s] ?? 1, D * d.z > -0.12 ? 1 : 0, PH.h > 0 ? 1 - Math.exp(-PH.h * 11) : 1);
     if (up === 'fem' && D < 1 && wp[iu].y < 1.5) {
       // flesh on flesh: thigh and calf never fold flatter than about 35 degrees, the foot slides forward along the floor instead
       const low = ss(1.5, 1.1, wp[iu].y), // a paw that swings through under a high hip is left alone
         e = mix(D, 0.54 + 0.09 * Math.log(1 + Math.exp((D - 0.54) / 0.09)), low),
         y = an.y - wp[iu].y,
-        z = d.z + 0.1 * low * ss(1, 0.7, D),
-        r =
-          Math.max(Math.sqrt(Math.max(e * e - y * y, 0)), D * Math.hypot(d.x, d.z)) /
-          (Math.hypot(d.x, z) || 1);
-      an.set(wp[iu].x + d.x * r, an.y, wp[iu].z + z * r);
+        x = D * d.x,
+        z = D * d.z,
+        far = Math.sqrt(Math.max(e * e - y * y - x * x, 0)),
+        out = mix(Math.min(z, -far), Math.max(z, far), LF[s]);
+      an.set(wp[iu].x + x, an.y, wp[iu].z + mix(z, out, low));
       pw.copy(an).sub(ad);
       d.copy(an).sub(wp[iu]);
       D = d.length();
@@ -753,26 +757,25 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     if (up === 'fem') pole.y += 1.5 * ss(0.75, 0.97, d.dot(pole) / pole.length()) * pole.length();
     const ca = clamp((la * la + De * De - lb * lb) / (2 * la * De), -1, 1),
       pp = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
-    {
-      // elbows and knees stay off the floor
+    // elbows and knees stay off the floor
+    const clearOf = (off) => {
       const r = la_ * Math.sqrt(Math.max(0, 1 - ca * ca)),
         u = new V(0, 1, 0).addScaledVector(d, -d.y),
         ul = u.length();
-      if (ul > 0.05 && r > 0.02) {
-        u.divideScalar(ul);
-        const s0 = clamp(((up === 'hum' ? 0.17 : 0.3) - (wp[iu].y + d.y * la_ * ca)) / (r * ul), -1, 0.75),
-          s1 = pp.dot(u);
-        if (s1 < s0) {
-          const q = pp.clone().addScaledVector(u, -s1);
-          if (q.lengthSq() < 1e-6)
-            q.set(s === 'L' ? 1 : -1, 0, 0).addScaledVector(d, -(s === 'L' ? 1 : -1) * d.x);
-          q.normalize();
-          pp.copy(u)
-            .multiplyScalar(s0)
-            .addScaledVector(q, Math.sqrt(1 - s0 * s0));
-        }
-      }
-    }
+      if (ul <= 0.05 || r <= 0.02) return null;
+      u.divideScalar(ul);
+      const s0 = clamp((off - (wp[iu].y + d.y * la_ * ca)) / (r * ul), -1, up === 'hum' ? 0.87 : 0.75),
+        s1 = pp.dot(u);
+      if (s1 >= s0) return s0 > -1 ? u : null;
+      const q = pp.clone().addScaledVector(u, -s1);
+      if (q.lengthSq() < 1e-6) q.set(s === 'L' ? 1 : -1, 0, 0).addScaledVector(d, -(s === 'L' ? 1 : -1) * d.x);
+      q.normalize();
+      pp.copy(u)
+        .multiplyScalar(s0)
+        .addScaledVector(q, Math.sqrt(1 - s0 * s0));
+      return u;
+    };
+    const over = clearOf(up === 'hum' ? 0.17 : 0.3); // the way up, if the floor is within reach
     {
       let sv = 0;
       const h = PH.h,
@@ -782,8 +785,11 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
         o.addScaledVector(d, -o.dot(d));
         if (o.lengthSq() > 0.02) {
           o.normalize();
-          const g = Math.acos(clamp(o.dot(pp), -1, 1)),
-            x = new V().crossVectors(o, pp).dot(d) < 0 ? -1 : 1,
+          const turn = (a, b) => Math.atan2(new V().crossVectors(a, b).dot(d), a.dot(b)),
+            // the short way round, unless the floor is in that way: then over the top, or the elbow gets stuck on the wrong side
+            by = over && up === 'hum' ? turn(over, pp) - turn(over, o) : turn(o, pp),
+            g = Math.abs(by),
+            x = by < 0 ? -1 : 1,
             w0 = 17;
           let v = (m.v + x * g * w0 * w0 * h) / (1 + 2 * w0 * h + w0 * w0 * h * h);
           v = clamp(v, -8, 8);
@@ -793,6 +799,8 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
             .normalize();
         }
       }
+      // (they swing there with some weight, so look again)
+      if (h > 0 && up === 'hum') clearOf(0.07);
       LM[up + s] = { p: pp.clone(), d: d.clone(), v: h > 0 ? sv : m ? m.v : 0 };
     }
     const kn = wp[iu]
@@ -4920,6 +4928,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     settle(places) {
       life.den.places = places;
       touch.solids = places.solids || [];
+      if (places.yard) touch.yard = places.yard;
     },
     /** Off to her throne or her post, to use it. False if there is none. */
     visit: (name) => life.den.go(name),

@@ -331,6 +331,9 @@ the client writes via the PIN-gated `save_push_subscription` /
   - The hind leg cannot fold flat (`limb()` in picha.js, only under a low hip). A
     resting pose whose hind paws (`h`) stand closer than that makes them slide as
     she gets up: put `h` where the leg can hold it.
+  - An elbow is swung by a spring and held above the floor (`clearOf` in `limb()`). It must
+    swing over the top when the floor is in the short way, or it gets stuck on the wrong
+    side and a foreleg sticks out of the loaf. To check: lie, loaf, sleep in that order.
   - After any change of joints or skin the capsules in touch.js must be fitted again.
 - **Head size is an estimate** (`HEAD0` in growth.js, 8.3 cm, fitted to her
   photos); everything else follows the measured numbers.
@@ -347,11 +350,17 @@ the client writes via the PIN-gated `save_push_subscription` /
 - **The playroom is all code** (no textures, no models): the wall and the floor
   are one shader each, all furniture is one mesh. Furniture stands where `LAYOUT`
   in room.ts puts it; its shadows, taps and fading (when it is between the camera
-  and her) follow from that. **Nothing may stand closer than 9 to the middle of
-  the rug**: her tail reaches 8.8 when she turns at the edge.
-  The throne and the post stand at 11 to 12 because she needs a run-up; keep about 5
+  and her) follow from that. **Nothing may stand closer than 12 to the middle of
+  the rug**: that is where she plays, and her tail reaches 4.4 behind her.
+  The throne and the post stand at 15 to 16 because she needs a run-up; keep about 5
   clear in front of them. Under the floor
   (paws view) the room is hidden and the plain disc is shown.
+- **She has the whole room** (`YARD` in room.ts, 17 from the middle; the wall is at
+  `WALL` 22, the rug ends at `RUG.r` 7.4). `room.clear(p)` gives the nearest place where
+  she or a toy fits: send anything on the floor through it. She goes to her `haunts`
+  (windows, water bowl, box, patch of sun) by herself. Chases are braked by
+  `touch.ahead(r)`, the free way in front of her, not by a circle. `BAYS` must stay even
+  (window, panel, window). The camera's reach is `YARD` too.
 - **She uses her furniture** (`picha/den.js`): `picha.visit('throne' | 'post')`,
   from a tap, a chip, or rarely by herself. The two jumps are the timelines `UP`
   and `DOWN` (same idea as the pounce); the scratching is `claw()`.
@@ -396,7 +405,7 @@ the client writes via the PIN-gated `save_push_subscription` /
   does about it is `life.js` (`play` for things in the air, `hunt` for things on
   the floor, `errand` for being sent somewhere, `nibble` for eating).
 - **Whose touch is it** (stage.ts, `pointerdown`): the ball, then her, then the
-  camera. A tap that is on nobody goes to `visit()`: the rug sends her there, a
+  camera. A tap that is on nobody goes to `visit()`: the floor sends her there, a
   piece of furniture gets a remark. Stroking has limits: the belly is a trap,
   under the chin is best (`picha.chin`), and `patience` runs out.
 - Remarks are `says` in `getMajestyCopy` (i18n/majesty.ts), keyed by `StageRemark`. The first-visit
@@ -429,6 +438,10 @@ the client writes via the PIN-gated `save_push_subscription` /
 - **Contacts** (paw down, landing, claw, bite) are spotted by `picha/feel.js` and
   told through `picha.onFeel`; toys tell theirs through `onContact`. `senses.ts`
   turns both into vibration and sound, so a new contact is one line in `FEEL`.
+  A phone's motor is only on or off, so character comes from timing: `p` is one tick,
+  `swell` a soft push (fast on/off with an envelope), `rasp` irregular grains. Patterns
+  depend on the force, on what is under her (`rug`, `wood`, `cushion`) and on how near the
+  camera is. Keep them short and light; a stronger one may cut a weaker one off.
   iPhones do not let web pages vibrate: the button is hidden there. The choice is
   kept in localStorage `picha-buzz`; off by default under reduced motion.
 - **Light follows the visitor's clock** (`atHour` in air.ts), on top of the light or

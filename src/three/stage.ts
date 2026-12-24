@@ -17,7 +17,7 @@ import {
 } from './picha/picha';
 import type { loadPicha } from './picha/assets';
 import { createFeather } from './feather';
-import { RUG, createRoom, type PropName } from './room';
+import { RUG, YARD, createRoom, type PropName } from './room';
 import { createToys, type ToyRemark } from './toys';
 import { createFollow } from './follow';
 import { atHour, createAir, type Theme } from './air';
@@ -190,13 +190,17 @@ export async function createStage(o: StageOptions) {
   scene.add(room.group);
 
   const feather = createFeather(picha);
-  const senses = createSenses(picha, cam);
+  const senses = createSenses(picha, cam, (x, z, y) => {
+    const h = room.ground(x, z, y);
+    return h > 1 ? 'cushion' : h < -0.05 ? 'wood' : 'rug';
+  });
   const toys = createToys(picha, room, {
     reduced,
     onSay: o.onSay,
     onContact(what, force, at) {
-      picha.listen(at, what === 'roll' ? 0.3 + 0.2 * force : what === 'treat' ? 0.95 : 0.4 + 0.5 * force);
-      if (what !== 'roll') senses.feel(what, force);
+      // (a rolling ball ticks more often than an ear needs telling)
+      if (what !== 'roll' || Math.random() < 0.4) picha.listen(at, what === 'roll' ? 0.3 + 0.2 * force : what === 'treat' ? 0.95 : 0.4 + 0.5 * force);
+      senses.feel(what, force, at);
     },
   });
   const air = createAir(picha, room, { modest, reduced });
@@ -237,7 +241,7 @@ export async function createStage(o: StageOptions) {
   const ctl = new OrbitControls(cam, canvas);
   ctl.enableDamping = true;
   ctl.minDistance = 2.6;
-  ctl.maxDistance = 26;
+  ctl.maxDistance = 30;
   ctl.rotateSpeed = 0.8;
   const hands = createHandheld(cam, ctl, canvas, off.signal, () => {
     fly = null;
@@ -385,13 +389,22 @@ export async function createStage(o: StageOptions) {
   let belly = 0;
   let chinned = 0;
   let snubs = 0;
+  let combed = 0;
   let walks = 0;
+  /** where she came to when last called: she is not called twice to the same spot */
+  const called = new THREE.Vector3(0, -99, 0);
   const probe = new THREE.Vector3();
   const remark = (about: StageRemark, odds = 1) => Math.random() < odds && o.onSay(about);
   /** where you stroke matters: under the chin is best, the belly is a trap, and everything has a limit */
   const handle = (e: PointerEvent) => {
     if (cross > 0) return picha.endStroke();
     const zone = picha.stroke(ndc, cam);
+    // fur under a moving finger, until the purr takes over
+    combed += Math.hypot(e.movementX, e.movementY);
+    if (zone && combed > 34) {
+      combed = 0;
+      if (picha.life.love < 0.3) senses.feel('fur');
+    }
     const dt = Math.min(0.1, (e.timeStamp - strokedAt) / 1000);
     strokedAt = e.timeStamp;
     if (!zone) return;
@@ -438,21 +451,27 @@ export async function createStage(o: StageOptions) {
   const visit = () => {
     const prop = room.pick(ndc, cam);
     const p = prop ? new THREE.Vector3(prop.x, 0, prop.z) : toys.floorAt(ndc, cam);
-    if (!p || (!prop && Math.hypot(p.x - RUG.x, p.z - RUG.z) > RUG.r)) return;
+    if (!p || (!prop && Math.hypot(p.x - RUG.x, p.z - RUG.z) > YARD + 3)) return;
     if (!prop) room.uniforms.uTap.value.set(p.x, p.z, 0, 1);
     picha.listen(p, 0.75);
     senses.feel('tap');
     if (prop && (prop.name === 'throne' || prop.name === 'post') && use(prop.name)) return;
     toys.quiet();
-    toys.onRug(p);
-    picha.goTo(p.x, p.z, 1, ['sit']);
+    if (prop?.name === 'bowls') {
+      const b = room.bowlFor(picha.root);
+      picha.goTo(b.x, b.z, 2.5, ['crouch', 'drink', 'sit']);
+    } else if (prop) picha.goTo(p.x, p.z, prop.r + 2.2, ['sit']);
+    else {
+      room.clear(p);
+      picha.goTo(p.x, p.z, 1, ['sit']);
+    }
     if (prop) remark(prop.name);
     else remark('go', walks++ ? 0.2 : 1);
   };
   /** a single tap on her */
   const stroke1 = () => {
     const zone = picha.tap(ndc, cam);
-    if (zone) senses.feel(zone === 'belly' ? 'trap' : 'tap');
+    if (zone) senses.feel(zone === 'belly' ? 'trap' : 'fur');
     return zone;
   };
   // With the free camera a tap waits a moment: a second one means "look at this".
@@ -463,7 +482,7 @@ export async function createStage(o: StageOptions) {
       second = 0;
       const zone = picha.hit(ndc, cam);
       const at = zone === 'head' ? picha.headPoint() : zone ? picha.joint('sp2').clone() : toys.floorAt(ndc, cam);
-      if (!at || Math.hypot(at.x - RUG.x, at.z - RUG.z) > 14) return;
+      if (!at || Math.hypot(at.x - RUG.x, at.z - RUG.z) > YARD + 2) return;
       if (!zone) at.y = 0.8;
       const arm = cam.position.clone().sub(ctl.target);
       arm.setLength(Math.min(arm.length() * 0.6, Math.max(zone ? 5 : 7, arm.length() * 0.35)));
@@ -798,15 +817,20 @@ export async function createStage(o: StageOptions) {
       else if (game === 'throne' || game === 'post') {
         if (use(game)) return;
         // a calm visitor gets a calm cat: she only walks over
-        const p = toys.onRug(new THREE.Vector3(room.places[game].x, 0, room.places[game].z));
-        picha.goTo(p.x, p.z, 1, ['sit']);
+        const p = room.places[game];
+        picha.goTo(p.x, p.z, 6, ['sit']);
         remark(game);
       } else {
         // calling a cat: she hears you every time
         toys.quiet();
         picha.listen(cam.position, 1);
-        const p = toys.onRug(cam.position.clone().setY(0), 3);
-        const near = Math.hypot(p.x - picha.root.x, p.z - picha.root.z) < 1.7;
+        // towards you, but not so close that you only see an ear
+        const p = cam.position.clone().setY(0);
+        const from = new THREE.Vector3(picha.root.x, 0, picha.root.z);
+        const far = p.distanceTo(from);
+        p.sub(from).setLength(Math.min(5, Math.max(0, far - 7))).add(from);
+        room.clear(p);
+        const near = called.distanceTo(from) < 2.2 || p.distanceTo(from) < 1.7;
         const facing = Math.cos(Math.atan2(cam.position.x - picha.root.x, cam.position.z - picha.root.z) - picha.root.yaw);
         if (near && facing > 0.5) {
           picha.act(picha.pose === 'sit' ? 'yawn' : 'sit');
@@ -817,6 +841,7 @@ export async function createStage(o: StageOptions) {
           remark('ignored');
         } else {
           snubs = 0;
+          called.copy(p);
           picha.goTo(p.x, p.z, 1.2, ['sit']);
           remark('coming');
         }
