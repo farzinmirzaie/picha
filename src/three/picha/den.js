@@ -80,7 +80,7 @@ const TOUCH = { f: 0.86, h: -1.16 };
 
 // ---- the scratching post
 /** run, from: how far off she stops, from the throne's cushion and from the post */
-const REAR = { run: 2.0, from: 2.9, near: 2.08, reach: 5.6, pull: 1.35, beat: 0.52, gap: 0.12, splay: 0.36 };
+const REAR = { run: 2.6, from: 3.1, near: 2.08, reach: 5.6, pull: 1.35, beat: 0.52, gap: 0.12, splay: 0.36 };
 
 /** what she will do without getting off her throne */
 const STAY = ['sit', 'lie', 'loaf', 'sleep', 'knead', 'groom', 'yawn', 'stand'];
@@ -180,7 +180,7 @@ export class Den {
         [, z] = this.local(t, r.x, r.z);
       // something kept her from getting there
       if (a.dir > 0 && Math.abs(z - t.front - REAR.run + 0.2) > 1.2) return false;
-      const [x1, z1] = a.dir > 0 ? this.at(t, 0, 0.42) : this.at(t, 0, t.front + 2.05);
+      const [x1, z1] = a.dir > 0 ? this.at(t, 0, 0.42) : this.at(t, 0, t.front + 2.5);
       a.d = C.d;
       a.C = C;
       this.C = C;

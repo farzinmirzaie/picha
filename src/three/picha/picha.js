@@ -8,6 +8,7 @@
  *
  * Units: 1 = 10 cm. She faces +z, her left is +x, the floor is y = 0.
  */
+import { Touch } from './touch.js';
 import * as THREE from 'three';
 import * as S from './sculpt.js';
 import * as Gr from './growth.js';
@@ -899,6 +900,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     T.o = [clamp(T.d[0] - w.x, -0.9, 0.9), clamp(T.d[1] - w.y, -0.9, 0.9), clamp(T.d[2] - w.z, -0.9, 0.9)];
     return new V(...T.d).applyAxisAngle(UP, -y);
   };
+  const touch = new Touch({ wp, wq, ID, V });
   const whU = { uWh: { value: new V() }, uSq: U.uSq, uPx: { value: 0.0014 } };
   const physics = (P, dt) => {
     const h = Math.min(dt, 0.033);
@@ -1194,6 +1196,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
           F_[3] = mix(F_[3], q.m, q.k);
           F_[4] = mix(F_[4], q.t, q.k);
           F_[5] += (q.y || 0) * q.k;
+          if (life.act?.n !== 'groom') touch.reach(F_, s, clamp(q.k * 1.5));
         }
       }
       /* the blade is slung in muscle, not jointed: it swings with the leg and stands up above the spine when the chest sinks */ const lo =
@@ -1202,6 +1205,9 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       wp[ID['scap' + s]].addScaledVector(new V(0, 1, 0).applyQuaternion(cq), 0.1 * lo);
       wp[ID['scap' + s]].y += 0.07 * (s === 'L' ? 1 : -1) * C_(0.93);
       const rk = REACH[s] ? ss(0, 0.6, REACH[s].k) : 0;
+      // toes that point down need room above the floor
+      for (const [F, f] of [[F_, 'f'], [feet['h' + s], 'h']])
+        F[1] = Math.max(F[1], feetC.s[f + s].g - RT.y + 0.1 + 0.19 * Math.sin(clamp(F[4], 0, 1.4)));
       limb(
         s,
         'hum',
@@ -1217,6 +1223,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
     // tail: world-space heading and elevation per joint, kept off the floor
     const [h0, h1, e0, e1] = P.tail;
     let first = true;
+    touch.place();
     // the tail rests, then its tip gets busy for a few seconds
     tipK = ss(0.35, 1.1, Math.sin(t * 0.29) + 0.6 * Math.sin(t * 0.47 + 1));
     for (let i = 0; i < S.TN; i++) {
@@ -1245,6 +1252,14 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       const dy = Math.max(Math.sin(el), clamp(lim, -1, 0.9)),
         ch = Math.sqrt(1 - dy * dy) * (Math.cos(el) < 0 ? -1 : 1);
       const d = tailSim(i, new V(Math.sin(hd) * -ch, dy, -Math.cos(hd) * ch), wp[b], clamp(lim, -1, 0.9));
+      if (touch.tail(i, wp[b], d, L, RT, clamp(lim, -1, 0.9)) && PH.tail[i]) {
+        // what it lies against also stops it
+        const T = PH.tail[i],
+          w = d.clone().applyAxisAngle(UP, RT.yaw),
+          k = w.x * T.v[0] + w.y * T.v[1] + w.z * T.v[2];
+        T.d = w.toArray();
+        T.v = T.v.map((v, j) => (v - k * T.d[j]) * 0.8);
+      }
       /* the pole turns with the bend, so a tail carried past upright does not flip over */ aim(
         b,
         d,
@@ -1271,6 +1286,7 @@ vec3 light(vec3 alb,vec3 N,vec3 V_,float ao,float sh){
       wp[i].z += RT.z;
       wq[i].premultiply(RQ);
     }
+    touch.place();
     bTex.needsUpdate = true;
     const B = BT,
       c = new V();
@@ -4201,6 +4217,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     feet: feetC,
     root: feetC.root,
     st,
+    touch,
     R: () => Math.random(),
     setPose,
     headPt,
@@ -4368,7 +4385,7 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     if (!st.q.length || st.k < 1) {
     }
     {
-      const w0 = life.overlay(P, t, { dt, br: PH.br, hit: hitL, toyL: toy ? toL(toy) : null, calm: reduce });
+      const w0 = life.overlay(P, t, { dt, br: PH.br, hit: hitL, toyL: toy ? toL(touch.face(toy, life.hunting, life.bat?.s)) : null, calm: reduce });
       carry(P, life, st, dt);
       ease(P, dt);
       grip(w0, dt);
@@ -4428,6 +4445,11 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
       pitch += look.vp * dt;
     }
     PH.h = Math.min(dt, 0.033);
+    {
+      const D = life.act?.n,
+        hold = { L: REACH.L?.k > 0.05, R: REACH.R?.k > 0.05 || D === 'groom' };
+      P.np -= touch.head(dt, st, st.name === 'scratch' || st.src === 'scratch' ? 'post' : D === 'hop' ? 'throne' : '', hold, U.uGY.value);
+    }
     solve(P, t, { y: yaw, p: pitch, r: Math.sin(t * 0.5) * 0.02 - yaw * 0.08 });
     // most blinks are quick; when nothing is going on, one in four is slow and contented
     if (t > blink + blinkD) {
@@ -4675,9 +4697,16 @@ void main(){vec3 n=normalize(N),v=normalize(cameraPosition-W);vec2 p=L.xy;p.x*=u
     /** where her throne and her scratching post stand */
     settle(places) {
       life.den.places = places;
+      touch.solids = places.solids || [];
     },
     /** Off to her throne or her post, to use it. False if there is none. */
     visit: (name) => life.den.go(name),
+    /** Moves a ball (p, r) out of her and her furniture and says how far it went; flat: along the floor. */
+    push: (p, r, flat) => touch.push(p, r, flat),
+    /** something small lying about that she walks round (world position, moved by the scene) */
+    set loose(p) {
+      touch.loose = p;
+    },
     /** what she is sitting on, if not the floor */
     get perch() {
       return life.den.perch;

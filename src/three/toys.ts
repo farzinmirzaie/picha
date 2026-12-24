@@ -9,7 +9,7 @@ import { Workshop } from './solid';
 
 const R = 0.38;
 /** how far her nose is from where she stands once it is on the floor */
-const REACH = 2.35;
+const REACH = 2.45;
 /** she keeps her feet this far inside the rug */
 const STROLL = 3.7;
 
@@ -42,7 +42,8 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
     group.add(b);
   });
 
-  const at = new THREE.Vector3(-1.15, R, 1.6);
+  const at = Object.assign(new THREE.Vector3(-1.15, R, 1.6), { r: R });
+  picha.loose = at;
   const speed = new THREE.Vector3();
   const hand = new THREE.Vector3();
   const axis = new THREE.Vector3();
@@ -122,22 +123,19 @@ export function createToys(picha: Picha, room: Room, o: { reduced: boolean; onSa
         speed.z *= k;
       }
     }
-    // she is in the way, wherever she is: paws, chest, tail
-    for (const c of picha.contacts.value) {
-      const x = at.x - c.x;
-      const z = at.z - c.z;
-      const gap = R + c.w * 0.72;
-      const y = at.y - c.y;
-      const d = Math.hypot(x, z) || 0.01;
-      if (Math.hypot(d, y) > gap) continue;
-      const out = Math.sqrt(Math.max(0, gap * gap - y * y)) - d;
-      if (out <= 0) continue;
-      at.x += (x / d) * Math.min(out, dt * 9);
-      at.z += (z / d) * Math.min(out, dt * 9);
-      const into = (speed.x * x + speed.z * z) / d;
-      if (into < 1.2 && !held) {
-        speed.x += (x / d) * (Math.min(4, -into * 0.4 + 1.2) - into);
-        speed.z += (z / d) * (Math.min(4, -into * 0.4 + 1.2) - into);
+    // she is in the way, wherever she is: paws, chest, tail. What touches it sends it rolling
+    tmp.copy(at);
+    if (picha.push(at, R, true) > 0.002) {
+      const x = at.x - tmp.x;
+      const z = at.z - tmp.z;
+      const far = Math.hypot(x, z) || 1;
+      const most = dt * 16;
+      if (far > most) at.set(tmp.x + (x / far) * most, at.y, tmp.z + (z / far) * most);
+      const into = (speed.x * x + speed.z * z) / far;
+      const kick = Math.min(3.2, Math.max((far / dt) * 0.6, -into * 0.4));
+      if (into < kick && !held) {
+        speed.x += (x / far) * (kick - into);
+        speed.z += (z / far) * (kick - into);
       }
     }
     const flat = Math.hypot(speed.x, speed.z);

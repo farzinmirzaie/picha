@@ -113,6 +113,17 @@ export function createFeather(picha: Picha) {
         .multiplyScalar(55);
       speed.addScaledVector(pull.addScaledVector(speed, -5.5), h);
       at.addScaledVector(speed, h);
+      // it brushes past her: the bell and the tips of the feathers each stay out of her fur
+      for (const low of [0, 0.5]) {
+        tmp.copy(at).setY(at.y - low);
+        const was = tmp.clone();
+        const far = picha.push(tmp, 0.12, false);
+        if (far < 0.002) continue;
+        tmp.sub(was).clampLength(0, h * 12);
+        at.add(tmp);
+        const into = speed.dot(tmp.normalize());
+        if (into < 0) speed.addScaledVector(tmp, -into * 1.2);
+      }
       if (at.y < 0.55) {
         at.y = 0.55;
         speed.y *= -0.3;

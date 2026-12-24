@@ -395,7 +395,86 @@ export function createRoom(picha: Picha) {
     return Math.hypot(x - RUG.x, z - RUG.z) < RUG.r ? 0 : -RUG.up;
   };
   picha.ground = ground;
+  // the same furniture as solids: how far p is from each, and the way out of it (picha/touch.js)
+  type Solid = { name: string; x: number; z: number; r: number; sd: (p: THREE.Vector3, n: THREE.Vector3) => number };
+  /** from the distances outside its side and its top to a distance; nx, nz point out of the side */
+  const edge = (side: number, top: number, nx: number, nz: number, n: THREE.Vector3) => {
+    if (side > 0 && top > 0) {
+      const d = Math.hypot(side, top);
+      n.set((nx * side) / d, top / d, (nz * side) / d);
+      return d;
+    }
+    if (side > top) n.set(nx, 0, nz);
+    else n.set(0, 1, 0);
+    return Math.max(side, top);
+  };
+  const drum = (name: string, x: number, z: number, r: number, h: number): Solid => ({
+    name, x, z, r,
+    sd: (p, n) => {
+      const dx = p.x - x;
+      const dz = p.z - z;
+      const d = Math.hypot(dx, dz) || 0.001;
+      return edge(d - r, p.y - h, dx / d, dz / d, n);
+    },
+  });
+  const block = (name: string, p0: Prop, hx: number, hz: number, h: number, rim = 0): Solid => {
+    const [s, c] = [Math.sin(p0.yaw), Math.cos(p0.yaw)];
+    return {
+      name, x: p0.x, z: p0.z, r: Math.hypot(hx, hz),
+      sd: (p, n) => {
+        const dx = p.x - p0.x;
+        const dz = p.z - p0.z;
+        const a = dx * c - dz * s;
+        const b = dx * s + dz * c;
+        // corners rounded by `rim`
+        const qa = Math.abs(a) - hx + rim;
+        const qb = Math.abs(b) - hz + rim;
+        let [ga, gb] = qa > qb ? [1, 0] : [0, 1];
+        let side = Math.max(qa, qb);
+        if (qa > 0 && qb > 0) {
+          side = Math.hypot(qa, qb);
+          [ga, gb] = [qa / side, qb / side];
+        }
+        ga *= Math.sign(a);
+        gb *= Math.sign(b);
+        return edge(side - rim, p.y - h, ga * c + gb * s, gb * c - ga * s, n);
+      },
+    };
+  };
+  const [, , box, basket, bowls] = LAYOUT;
+  const bowl = (s: number) => drum('bowls', bowls.x + s * 0.58 * Math.cos(bowls.yaw), bowls.z - s * 0.58 * Math.sin(bowls.yaw), 0.52, 0.38);
+  const solids: Solid[] = [
+    drum('throne', throne.x, throne.z, 2.08, 1.3),
+    block('throne', throne, SEAT.w, SEAT.d, SEAT.y + SEAT.puff - 0.1, 0.8),
+    // the back of the throne, felt from the front only
+    {
+      name: 'throne', x: throne.x, z: throne.z, r: 3.4,
+      sd: (p, n) => {
+        const dx = p.x - throne.x;
+        const dz = p.z - throne.z;
+        const a = dx * tc - dz * ts;
+        const b = dx * ts + dz * tc;
+        const v = Math.hypot(a / 2.6, (p.y - 1) / 3.8);
+        if (p.y < 0.9 || v > 1.05) return 9;
+        const d = b - (-2.32 - 0.75 * v + 0.12 * a * a + 0.3);
+        if (d < -0.9) return 9;
+        n.set(ts, 0, tc);
+        return d;
+      },
+    },
+    drum('post', post.x, post.z, POST.r, 7),
+    block('box', box, 1.58, 1.28, 2.1),
+    drum('basket', basket.x, basket.z, 1.17, 1.3),
+    bowl(1),
+    bowl(-1),
+    { name: 'wall', x: 0, z: 0, r: 99, sd: (p, n) => {
+      const d = Math.hypot(p.x, p.z) || 1;
+      n.set(-p.x / d, 0, -p.z / d);
+      return WALL - d;
+    } },
+  ];
   const places = {
+    solids,
     throne: { x: throne.x, z: throne.z, yaw: throne.yaw, front: SEAT.d },
     post: { x: post.x, z: post.z, yaw: POST.side, r: POST.r },
   };

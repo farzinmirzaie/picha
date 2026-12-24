@@ -842,6 +842,7 @@ export class Life {
     this.mood = 'walk';
     this.wake = 0;
     this.den = new Den(this);
+    this.feet.touch = this.touch;
     this.feet.clear = (x, z) => this.den.clear(x, z);
     this.feet.square = (a, b) => this.den.square(a, b);
     this.feet.perched = () => !!this.den.perch;
@@ -1045,6 +1046,7 @@ export class Life {
       this.v = this.acc = 0;
       this.low *= Math.exp(-dt * 5);
     } else if (this.tread(dt, o.calm)) return;
+    this.keep(dt);
     if (o.calm) return;
     if (this.toy && this.den.perch) {
       if (!this.busy()) this.den.leave(() => {});
@@ -1083,7 +1085,7 @@ export class Life {
       }
       this.setOff(this.mood);
     }
-    const [tx, tz] = this.way,
+    const [tx, tz] = this.touch.steer(r, this.way, this.hunting),
       dx = tx - r.x,
       dz = tz - r.z,
       d = Math.hypot(dx, dz),
@@ -1176,6 +1178,16 @@ export class Life {
       }
     }
   }
+  /** turning, or left standing where something interrupted her: she shuffles clear of the furniture */
+  keep(dt) {
+    const r = this.root,
+      n = this.act?.n;
+    if (this.den.perch || this.feet.mv || n === 'hop' || n === 'claw' || this.st.name === 'scratch') return;
+    const o = this.touch.room(r, r.yaw),
+      k = 1 - Math.exp(-dt * 4);
+    r.x += o.x * k;
+    r.z += o.z * k;
+  }
   play(dt, settled) {
     const st = this.st,
       r = this.root,
@@ -1225,7 +1237,7 @@ export class Life {
       );
       return;
     }
-    if (!this.bat && d < 2.35 && d > 0.9 && t.y < 3.6 && Math.abs(w) < 0.8 && this.toyT > 0.14) {
+    if (!this.bat && d < 2.35 && d > 0.9 && t.y < (['sit', 'stand'].includes(st.name) && st.k > 0.7 ? 3.4 : 1.5) && Math.abs(w) < 0.8 && this.toyT > 0.14) {
       // two or three quick swats, one paw and then the other, and a moment to see what it does
       const more = this.toyT < 0.6 && this.swats > 0;
       this.swats = more ? this.swats - 1 : Math.floor(this.R() * 3);

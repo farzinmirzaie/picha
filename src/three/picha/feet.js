@@ -311,6 +311,11 @@ export class Feet {
     this.goal = null;
     if (goal) Object.assign(r1, goal);
     this.tame?.(r1, to);
+    if (this.touch && !goal && !this.perched()) {
+      const o = this.touch.room(r1, r1.yaw);
+      r1.x += o.x;
+      r1.z += o.z;
+    }
     const list = [],
       walkd = from === 'sit' && to === 'lie' ? 1 : walkd_(from, to) ? 2 : 0,
       one = (from === 'sit' && to === 'stand') || (to === 'sit' && HIGH.includes(from));
@@ -522,6 +527,7 @@ export class Feet {
     const { x, z } = this.root;
     this.tread(dt, name, ph, rate, walking, fromSleep);
     this.rv = this.mv && !this.mv.leap && dt > 0.004 ? [(this.root.x - x) / dt, (this.root.z - z) / dt] : [0, 0];
+    this.touch?.part(this, name, dt);
     // what is underfoot: every paw rests at its own height, and her body follows the hind ones
     const r = this.root,
       m = { f: 0, h: 0 };

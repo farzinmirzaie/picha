@@ -58,6 +58,7 @@ src/
   lib/sb.ts            # Supabase REST/RPC helpers for client scripts
   three/picha/         # her 3D model, standalone: no page, scene or copy inside.
                        # createPicha() in picha.js, typed by picha.d.ts
+                       # touch.js: what may not pass through what
   three/stage.ts       # the scene around her for /majesty (theme colours, light,
                        # camera, touch, frame pacing); puts the parts together
   three/follow.ts      # the camera going along to her throne and her post, and back
@@ -368,6 +369,15 @@ the client writes via the PIN-gated `save_push_subscription` /
     must stay under about 2.2 units, or her legs cannot reach and the paws slide.
   - `plan()` while she runs waits until she has braked (`life.halt`).
   - The camera trails her by a spring (`trail` in stage.ts), it is not bolted to her.
+- **Nothing passes through anything** (`picha/touch.js`): she is a couple of dozen
+  capsules, the furniture is `solids` in room.ts (`sd(p, n)`: signed distance and
+  the way out). The general rules live there: `tail()` keeps the tail out of her
+  and the furniture, `part()` leads a paw in the air round the others, `reach()`
+  keeps a batting paw out of her own head, `head()` lifts the head clear of what
+  she leans over, `steer()` walks her round furniture and the loose ball,
+  `room()` keeps the place where she settles free, `push()` moves a toy out of
+  her. New furniture needs an entry in `solids`; new toys should call
+  `picha.push()`. If the capsules must change, measure them against the skin.
 - **Playing**: `stage.play(call | treat | ball | feather | laser | throne | post)`. The page has
   one row of play chips, which gives way to the layer chips while looking inside,
   so there are never more than two rows. Toys only report where they are; what she

@@ -73,7 +73,13 @@ export interface Picha {
   settle(places: {
     throne: { x: number; z: number; yaw: number; front: number };
     post: { x: number; z: number; yaw: number; r: number };
+    /** what she must not walk, sit or swing her tail through: distance of p from it (negative inside), n = the way out; r: how far from (x, z) it reaches */
+    solids?: { name: string; x: number; z: number; r: number; sd: (p: Vector3, n: Vector3) => number }[];
   }): void;
+  /** Moves a ball (p, radius r) out of her and out of the furniture; returns how far it went. flat: along the floor only. */
+  push(p: Vector3, r: number, flat: boolean): number;
+  /** Something small lying about that she walks round (moved by the scene). */
+  loose: Vector3 | null;
   /** Off to use it: up onto the throne, or a proper scratch. False if there is none. Any later request gets her down first. */
   visit(name: PichaPlace): boolean;
   /** What she is sitting on, or null for the floor. */
