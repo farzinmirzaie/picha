@@ -448,6 +448,14 @@ export const healthTimeline: TimelineEntry[] = [
     date: '2026-12-03',
   },
   {
+    icon: 'ph:confetti',
+    title: 'Full recovery',
+    detail:
+      'Fully recovered. The surgery wound has healed, though the spot is still visible. No more cone, no more recovery suit, no more medicine. The coat, once white, is now filthy after weeks without a proper wash; a bath is urgently requested by everyone except the patient.',
+    date: '2026-12-25',
+    where: 'at home',
+  },
+  {
     icon: 'ph:syringe',
     title: 'Rabies vaccine',
     detail: 'Required before any travel plans Her Fluffiness may approve.',

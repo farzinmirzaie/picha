@@ -1707,6 +1707,8 @@ const healthTextMs: Record<string, { title: string; detail: string }> = {
     { title: 'Sesi terapi laser', detail: 'Semasa menginap di sana, dia merangkap pesakit ujian untuk mesin terapi laser (fotobiomodulasi) baharu klinik: beberapa sesi untuk membantu luka degil itu pulih, berkaca mata dan kelihatan sangat profesional.' },
   'Back home after a long stay. The reopened wound was cleaned for a couple of weeks, then re-stitched; the stitches gave way again after a few days because there was too much tension on it, though the opening is smaller now. Rather than stitch it a third time, the vet is letting it close on its own, so it is cone-and-rest for about two weeks. Tap to see how it looks tonight.':
     { title: 'Pulang dari hospital, pusingan kedua', detail: 'Kembali ke rumah selepas penginapan yang panjang. Luka yang terbuka semula dibersihkan selama beberapa minggu, kemudian dijahit semula; jahitan terbuka lagi selepas beberapa hari kerana terlalu banyak tegangan padanya, walaupun bukaannya lebih kecil sekarang. Daripada menjahitnya kali ketiga, doktor membiarkannya menutup sendiri, jadi berkolar dan berehat selama kira-kira dua minggu. Ketik untuk lihat keadaannya malam ini.' },
+  'Fully recovered. The surgery wound has healed, though the spot is still visible. No more cone, no more recovery suit, no more medicine. The coat, once white, is now filthy after weeks without a proper wash; a bath is urgently requested by everyone except the patient.':
+    { title: 'Pulih sepenuhnya', detail: 'Pulih sepenuhnya. Luka pembedahan sudah sembuh, walaupun kesannya masih kelihatan. Tiada lagi kolar, tiada lagi baju pemulihan, tiada lagi ubat. Bulu yang dahulunya putih kini sangat kotor selepas berminggu-minggu tanpa mandi yang betul; semua orang meminta dia mandi segera, kecuali pesakit sendiri.' },
   'Required before any travel plans Her Fluffiness may approve.':
     { title: 'Vaksin rabies', detail: 'Diperlukan sebelum sebarang rancangan perjalanan yang Tuan Puteri Gebu luluskan.' },
   'Optional. To discuss with whichever vet wins the job.':
@@ -1791,6 +1793,8 @@ const healthTextZh: Record<string, { title: string; detail: string }> = {
     { title: '激光治疗', detail: '住院期间，她还兼任诊所新激光（光生物调节）治疗仪的试验患者：做了几次来帮助这道顽固的伤口愈合，戴着护目镜，一脸专业。' },
   'Back home after a long stay. The reopened wound was cleaned for a couple of weeks, then re-stitched; the stitches gave way again after a few days because there was too much tension on it, though the opening is smaller now. Rather than stitch it a third time, the vet is letting it close on its own, so it is cone-and-rest for about two weeks. Tap to see how it looks tonight.':
     { title: '出院回家，第二回', detail: '长时间住院后终于回家。重新裂开的伤口清理了大约两周，然后重新缝合；几天后缝线又因张力太大而崩开，不过这次开口小了一些。医生决定不做第三次缝合，而是让它自行愈合，所以要戴项圈休养大约两周。点按查看今晚的样子。' },
+  'Fully recovered. The surgery wound has healed, though the spot is still visible. No more cone, no more recovery suit, no more medicine. The coat, once white, is now filthy after weeks without a proper wash; a bath is urgently requested by everyone except the patient.':
+    { title: '完全康复', detail: '已完全康复。手术伤口已经愈合，不过痕迹仍然看得见。不用再戴项圈，不用再穿康复服，也不用再吃药。曾经雪白的毛，好几周没有好好洗过，如今脏得不像话；除了病人本人，所有人都强烈要求尽快洗澡。' },
   'Required before any travel plans Her Fluffiness may approve.':
     { title: '狂犬病疫苗', detail: '在绒毛殿下可能批准的任何旅行计划之前都需要。' },
   'Optional. To discuss with whichever vet wins the job.':
@@ -1874,6 +1878,8 @@ const healthTextFa: Record<string, { title: string; detail: string }> = {
     { title: 'جلسات لیزرتراپی', detail: 'در طول بستری، او هم‌زمان بیمارِ آزمایشیِ دستگاه جدیدِ لیزرتراپیِ (فوتوبیومدولاسیون) کلینیک شد: چند جلسه برای کمک به بهبودِ آن زخمِ لجوج، با عینک و قیافه‌ای کاملاً حرفه‌ای.' },
   'Back home after a long stay. The reopened wound was cleaned for a couple of weeks, then re-stitched; the stitches gave way again after a few days because there was too much tension on it, though the opening is smaller now. Rather than stitch it a third time, the vet is letting it close on its own, so it is cone-and-rest for about two weeks. Tap to see how it looks tonight.':
     { title: 'بازگشت از بیمارستان، دور دوم', detail: 'بعد از یک بستریِ طولانی، برگشت خانه. زخمِ دوباره‌بازشده چند هفته تمیز نگه داشته شد، بعد دوباره بخیه زده شد؛ اما بخیه‌ها پس از چند روز دوباره باز شدند چون فشار روی زخم زیاد بود، هرچند این‌بار دهانه‌ی زخم کوچک‌تر است. دامپزشک به‌جای بخیه‌ی سوم، گذاشت خودش بسته شود، پس حدود دو هفته گردن‌پوش و استراحت. برای دیدن وضعیتِ امشب ضربه بزنید.' },
+  'Fully recovered. The surgery wound has healed, though the spot is still visible. No more cone, no more recovery suit, no more medicine. The coat, once white, is now filthy after weeks without a proper wash; a bath is urgently requested by everyone except the patient.':
+    { title: 'بهبودی کامل', detail: 'کاملاً خوب شده. زخم جراحی بهبود یافته، هرچند جای آن هنوز دیده می‌شود. دیگر نه گردن‌پوش، نه لباس بهبودی، نه دارو. پوششی که روزی سفید بود، بعد از هفته‌ها بدون حمام درست‌وحسابی حالا حسابی کثیف است؛ همه خواستار حمام فوری‌اند، جز خود بیمار.' },
   'Required before any travel plans Her Fluffiness may approve.':
     { title: 'واکسن هاری', detail: 'پیش از هر برنامه‌ی سفری که علیاحضرت پشمالو تأیید کند لازم است.' },
   'Optional. To discuss with whichever vet wins the job.':
