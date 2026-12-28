@@ -163,6 +163,7 @@ ${
 Lab values transcribed exactly as printed (results kept as-is). "[HIGH]"/"[LOW]" mark values the report flagged out of range. Imaging entries list the views on file (the films themselves are on the site). Interpretation is the vet's.
 
 ${labReports
+  .filter((r) => r.kind !== 'memory')
   .map((r) => {
     const head = `#### ${r.date} · ${r.clinic}${r.kind && r.kind !== 'labs' ? ` (${r.kind})` : ''}`;
     const panels = (r.panels ?? [])

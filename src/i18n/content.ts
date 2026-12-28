@@ -1473,6 +1473,8 @@ export interface LabCopy {
     originalHeading: string;
     disclaimer: string;
   };
+  // Photos of her, nothing clinical.
+  memory: { reportChip: string; viewReport: string; sheetTitle: string; imageAlt: string };
   // Overrides for a scanned document report (lab report pages).
   document: {
     reportChip: string;
@@ -1517,6 +1519,12 @@ export const labCopy: Record<string, LabCopy> = {
       originalHeading: 'Photos',
       disclaimer: 'A record of the procedure, not medical advice. Questions about the wound or recovery go to the vet.',
     },
+    memory: {
+      reportChip: 'Photos',
+      viewReport: 'See her photos',
+      sheetTitle: 'Picha',
+      imageAlt: 'Picha photo',
+    },
     document: {
       reportChip: 'Lab report',
       viewReport: 'View report',
@@ -1560,6 +1568,12 @@ export const labCopy: Record<string, LabCopy> = {
       originalHeading: 'Foto',
       disclaimer: 'Satu rekod prosedur, bukan nasihat perubatan. Soalan tentang luka atau pemulihan, rujuk doktor haiwan.',
     },
+    memory: {
+      reportChip: 'Foto',
+      viewReport: 'Lihat fotonya',
+      sheetTitle: 'Picha',
+      imageAlt: 'Foto Picha',
+    },
     document: {
       reportChip: 'Laporan makmal',
       viewReport: 'Lihat laporan',
@@ -1600,6 +1614,12 @@ export const labCopy: Record<string, LabCopy> = {
       intro: '手术和恢复过程的照片，留作记录。提醒：有几张画面较血腥。点按可查看原图。',
       originalHeading: '照片',
       disclaimer: '仅为手术记录，并非医疗建议。有关伤口或恢复的问题请咨询兽医。',
+    },
+    memory: {
+      reportChip: '照片',
+      viewReport: '看看她的照片',
+      sheetTitle: 'Picha',
+      imageAlt: 'Picha 的照片',
     },
     document: {
       reportChip: '化验报告',
@@ -1642,6 +1662,12 @@ export const labCopy: Record<string, LabCopy> = {
       intro: 'عکس‌هایی از عمل و دوره‌ی نقاهت، برای ثبت در پرونده. توجه: چند تا از آن‌ها واضح و تصویریِ زخم‌اند. برای دیدن اندازه‌ی کامل روی هرکدام ضربه بزنید.',
       originalHeading: 'عکس‌ها',
       disclaimer: 'این فقط ثبتِ عمل است، نه توصیه‌ی پزشکی. پرسش درباره‌ی زخم یا نقاهت را از دامپزشک بپرسید.',
+    },
+    memory: {
+      reportChip: 'عکس‌ها',
+      viewReport: 'دیدن عکس‌هایش',
+      sheetTitle: 'پیچا',
+      imageAlt: 'عکس پیچا',
     },
     document: {
       reportChip: 'گزارش آزمایش',
@@ -1709,6 +1735,8 @@ const healthTextMs: Record<string, { title: string; detail: string }> = {
     { title: 'Pulang dari hospital, pusingan kedua', detail: 'Kembali ke rumah selepas penginapan yang panjang. Luka yang terbuka semula dibersihkan selama beberapa minggu, kemudian dijahit semula; jahitan terbuka lagi selepas beberapa hari kerana terlalu banyak tegangan padanya, walaupun bukaannya lebih kecil sekarang. Daripada menjahitnya kali ketiga, doktor membiarkannya menutup sendiri, jadi berkolar dan berehat selama kira-kira dua minggu. Ketik untuk lihat keadaannya malam ini.' },
   'Fully recovered. The surgery wound has healed, though the spot is still visible. No more cone, no more recovery suit, no more medicine. The coat, once white, is now filthy after weeks without a proper wash; a bath is urgently requested by everyone except the patient.':
     { title: 'Pulih sepenuhnya', detail: 'Pulih sepenuhnya. Luka pembedahan sudah sembuh, walaupun kesannya masih kelihatan. Tiada lagi kolar, tiada lagi baju pemulihan, tiada lagi ubat. Bulu yang dahulunya putih kini sangat kotor selepas berminggu-minggu tanpa mandi yang betul; semua orang meminta dia mandi segera, kecuali pesakit sendiri.' },
+  'Picha died on this day, after a fall from the balcony. She was thirteen months old. She had come through her surgery and the long weeks after it, and she had only just got better. She is deeply loved and deeply missed by Farah and Farzin.':
+    { title: 'Hari terakhirnya', detail: 'Picha meninggal pada hari ini, selepas terjatuh dari balkoni. Usianya tiga belas bulan. Dia telah melalui pembedahan dan minggu-minggu panjang selepasnya, dan baru sahaja pulih. Farah dan Farzin amat menyayangi dan merinduinya.' },
   'Required before any travel plans Her Fluffiness may approve.':
     { title: 'Vaksin rabies', detail: 'Diperlukan sebelum sebarang rancangan perjalanan yang Tuan Puteri Gebu luluskan.' },
   'Optional. To discuss with whichever vet wins the job.':
@@ -1795,6 +1823,8 @@ const healthTextZh: Record<string, { title: string; detail: string }> = {
     { title: '出院回家，第二回', detail: '长时间住院后终于回家。重新裂开的伤口清理了大约两周，然后重新缝合；几天后缝线又因张力太大而崩开，不过这次开口小了一些。医生决定不做第三次缝合，而是让它自行愈合，所以要戴项圈休养大约两周。点按查看今晚的样子。' },
   'Fully recovered. The surgery wound has healed, though the spot is still visible. No more cone, no more recovery suit, no more medicine. The coat, once white, is now filthy after weeks without a proper wash; a bath is urgently requested by everyone except the patient.':
     { title: '完全康复', detail: '已完全康复。手术伤口已经愈合，不过痕迹仍然看得见。不用再戴项圈，不用再穿康复服，也不用再吃药。曾经雪白的毛，好几周没有好好洗过，如今脏得不像话；除了病人本人，所有人都强烈要求尽快洗澡。' },
+  'Picha died on this day, after a fall from the balcony. She was thirteen months old. She had come through her surgery and the long weeks after it, and she had only just got better. She is deeply loved and deeply missed by Farah and Farzin.':
+    { title: '她的最后一天', detail: 'Picha 在这一天从阳台坠落，离开了我们。她十三个月大。她熬过了手术和之后漫长的几个星期，才刚刚康复。Farah 和 Farzin 深深爱着她，也深深想念她。' },
   'Required before any travel plans Her Fluffiness may approve.':
     { title: '狂犬病疫苗', detail: '在绒毛殿下可能批准的任何旅行计划之前都需要。' },
   'Optional. To discuss with whichever vet wins the job.':
@@ -1880,6 +1910,8 @@ const healthTextFa: Record<string, { title: string; detail: string }> = {
     { title: 'بازگشت از بیمارستان، دور دوم', detail: 'بعد از یک بستریِ طولانی، برگشت خانه. زخمِ دوباره‌بازشده چند هفته تمیز نگه داشته شد، بعد دوباره بخیه زده شد؛ اما بخیه‌ها پس از چند روز دوباره باز شدند چون فشار روی زخم زیاد بود، هرچند این‌بار دهانه‌ی زخم کوچک‌تر است. دامپزشک به‌جای بخیه‌ی سوم، گذاشت خودش بسته شود، پس حدود دو هفته گردن‌پوش و استراحت. برای دیدن وضعیتِ امشب ضربه بزنید.' },
   'Fully recovered. The surgery wound has healed, though the spot is still visible. No more cone, no more recovery suit, no more medicine. The coat, once white, is now filthy after weeks without a proper wash; a bath is urgently requested by everyone except the patient.':
     { title: 'بهبودی کامل', detail: 'کاملاً خوب شده. زخم جراحی بهبود یافته، هرچند جای آن هنوز دیده می‌شود. دیگر نه گردن‌پوش، نه لباس بهبودی، نه دارو. پوششی که روزی سفید بود، بعد از هفته‌ها بدون حمام درست‌وحسابی حالا حسابی کثیف است؛ همه خواستار حمام فوری‌اند، جز خود بیمار.' },
+  'Picha died on this day, after a fall from the balcony. She was thirteen months old. She had come through her surgery and the long weeks after it, and she had only just got better. She is deeply loved and deeply missed by Farah and Farzin.':
+    { title: 'آخرین روزش', detail: 'پیچا در این روز، پس از سقوط از بالکن، از دنیا رفت. سیزده ماه داشت. جراحی و هفته‌های طولانیِ پس از آن را پشت سر گذاشته بود و تازه خوب شده بود. فرح و فرزین عمیقاً دوستش دارند و عمیقاً دلتنگش هستند.' },
   'Required before any travel plans Her Fluffiness may approve.':
     { title: 'واکسن هاری', detail: 'پیش از هر برنامه‌ی سفری که علیاحضرت پشمالو تأیید کند لازم است.' },
   'Optional. To discuss with whichever vet wins the job.':

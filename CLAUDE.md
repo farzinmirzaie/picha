@@ -531,6 +531,8 @@ pages/components when changing *layout or design*, not content.
   (X-ray/ultrasound) and `'surgery'` (clinical photo set) show captioned,
   contain-fit images on a dark tile; `'document'` (scanned report pages, e.g. a
   histopath PDF rendered to page images) shows them contain-fit on a light tile.
+  `'memory'` is photos of her (her last day): no disclaimer, no captions, left out
+  of `/llms.txt` reports, and never the playful voice.
   Each non-labs kind has its own `getLabCopy` override block for the
   chip/title/intro/disclaimer; the dialog's `contain` (object-fit) and
   `darkTile` (tile colour) flags are set per kind.

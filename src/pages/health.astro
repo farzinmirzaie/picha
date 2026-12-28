@@ -311,6 +311,7 @@ const vetMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeU
               kind === 'imaging' ? lc.imaging
               : kind === 'surgery' ? lc.surgery
               : kind === 'document' ? lc.document
+              : kind === 'memory' ? lc.memory
               : lc;
             const chipText = sub.reportChip;
             const viewText = sub.viewReport;
@@ -318,6 +319,7 @@ const vetMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeU
               kind === 'imaging' ? 'ph:scan'
               : kind === 'surgery' ? 'ph:images'
               : kind === 'document' ? 'ph:file-text'
+              : kind === 'memory' ? 'ph:heart'
               : 'ph:flask';
             const btnIcon =
               kind === 'labs' || kind === 'document' ? 'ph:file-magnifying-glass' : repIcon;

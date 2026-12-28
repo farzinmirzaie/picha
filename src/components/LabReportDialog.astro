@@ -35,6 +35,8 @@ const copyFor = (r: LabReport) => {
       original: c.surgery.originalHeading,
       disclaimer: c.surgery.disclaimer,
     };
+  if (r.kind === 'memory')
+    return { title: c.memory.sheetTitle, intro: '', original: c.memory.reportChip, disclaimer: '' };
   if (r.kind === 'document')
     return {
       title: c.document.sheetTitle,
@@ -46,7 +48,9 @@ const copyFor = (r: LabReport) => {
 };
 // imaging/surgery/document render captioned, contain-fit images (no tables).
 const galleryIconFor = (r: LabReport) =>
-  r.kind === 'surgery'
+  r.kind === 'memory'
+    ? 'ph:heart'
+    : r.kind === 'surgery'
     ? 'ph:images'
     : r.kind === 'document'
       ? 'ph:file-text'
@@ -91,11 +95,13 @@ const reports = await Promise.all(
 
         <div class="p-5 sm:p-6">
           <p class="text-xs font-bold text-blush-500/90 dark:text-blush-300/80">
-            {dateLabel(report.date, locale)} · {report.clinic}
+            {[dateLabel(report.date, locale), report.clinic].filter(Boolean).join(' · ')}
           </p>
-          <p class="mt-1.5 text-sm leading-relaxed text-ink-600 dark:text-ink-400">
-            {copy.intro}
-          </p>
+          {copy.intro && (
+            <p class="mt-1.5 text-sm leading-relaxed text-ink-600 dark:text-ink-400">
+              {copy.intro}
+            </p>
+          )}
 
           {(report.panels ?? []).map((panel) => (
             <div class="mt-6">
@@ -158,10 +164,10 @@ const reports = await Promise.all(
             </div>
           ))}
 
-          <p class="mt-4 flex items-start gap-2 rounded-xl bg-paper-200/60 px-3.5 py-2.5 text-xs leading-relaxed text-ink-500 dark:bg-plum-800/50 dark:text-ink-400">
+          {copy.disclaimer && (<p class="mt-4 flex items-start gap-2 rounded-xl bg-paper-200/60 px-3.5 py-2.5 text-xs leading-relaxed text-ink-500 dark:bg-plum-800/50 dark:text-ink-400">
             <Icon name="ph:info" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{copy.disclaimer}</span>
-          </p>
+          </p>)}
 
           {photos.some(Boolean) && (
             <div class="mt-6">
@@ -183,7 +189,7 @@ const reports = await Promise.all(
                   >
                     <Image
                       src={p!.meta}
-                      alt={p!.caption ? `${c.imageAltPrefix} ${p!.n}: ${p!.caption}` : `${c.imageAltPrefix} ${p!.n}`}
+                      alt={report.kind === 'memory' ? `${c.memory.imageAlt} ${p!.n}` : p!.caption ? `${c.imageAltPrefix} ${p!.n}: ${p!.caption}` : `${c.imageAltPrefix} ${p!.n}`}
                       width={640}
                       densities={[1, 2]}
                       class:list={[

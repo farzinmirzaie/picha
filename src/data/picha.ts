@@ -70,13 +70,14 @@ export interface LabReport {
    * 'surgery' is a clinical photo set; 'document' is a scanned report (pages).
    * 'imaging'/'surgery' show captioned contain-fit images on a dark tile;
    * 'document' shows them contain-fit on a light tile (readable page scans).
-   * None of these three use tables. Defaults to 'labs'.
+   * 'memory' is photos of her, nothing clinical: no disclaimer, no jokes.
+   * Only 'labs' uses tables. Defaults to 'labs'.
    */
-  kind?: 'labs' | 'imaging' | 'surgery' | 'document';
+  kind?: 'labs' | 'imaging' | 'surgery' | 'document' | 'memory';
   /** ISO date the sample was taken / the study was done. */
   date: string;
-  /** Where it was run (a fact, shown verbatim). */
-  clinic: string;
+  /** Where it was run (a fact, shown verbatim). Omit for 'memory'. */
+  clinic?: string;
   /** Result tables. Omit (or leave empty) for imaging-only reports. */
   panels?: LabPanel[];
   /** How many original images exist (labs/<id>-1.jpg …). */
@@ -456,6 +457,14 @@ export const healthTimeline: TimelineEntry[] = [
     where: 'at home',
   },
   {
+    icon: 'ph:heart',
+    title: 'Her last day',
+    detail:
+      'Picha died on this day, after a fall from the balcony. She was thirteen months old. She had come through her surgery and the long weeks after it, and she had only just got better. She is deeply loved and deeply missed by Farah and Farzin.',
+    date: '2026-12-27',
+    reportId: 'farewell-2026-12-27',
+  },
+  {
     icon: 'ph:syringe',
     title: 'Rabies vaccine',
     detail: 'Required before any travel plans Her Fluffiness may approve.',
@@ -584,6 +593,12 @@ export const labReports: LabReport[] = [
       'The wound tonight, much smaller now',
       'Home and recovering, in the cone',
     ],
+  },
+  {
+    id: 'farewell-2026-12-27',
+    kind: 'memory',
+    date: '2026-12-27',
+    images: 3,
   },
 ];
 
