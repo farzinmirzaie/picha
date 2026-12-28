@@ -13,13 +13,13 @@ import {
   type MeasureEntry,
   type MeasureDimId,
 } from './picha';
-import { supabaseClient, fetchRest } from './supabase';
+import { hasLedgers, fetchRest } from './supabase';
 
 const num = (v: unknown): number | undefined =>
   v === null || v === undefined || v === '' ? undefined : Number(v);
 
 async function load(): Promise<MeasureEntry[]> {
-  if (!supabaseClient) {
+  if (!hasLedgers()) {
     console.warn('[measurements] SUPABASE_URL/SUPABASE_ANON_KEY not set; using seed');
     return seedHistory;
   }

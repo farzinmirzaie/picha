@@ -161,6 +161,7 @@ const c = getCareCopy(locale);
     // ids come from dailyChecklist in picha.ts — the store only tracks ids, so
     // adding/removing items never touches the DB. Writes are PIN-gated (the
     // shared registrar PIN); a device without the PIN just stays local.
+    import { FROZEN_ON, now } from '../lib/frozen';
     import { staffPin, hasStaffPin, forgetStaffPin } from '../lib/staff';
     import { getCareCopy } from '../i18n/content';
 
@@ -181,7 +182,7 @@ const c = getCareCopy(locale);
     // build doesn't clear anything — old picha_rounds rows just sit as history.
     const MYT_OFFSET_MS = 8 * 60 * 60 * 1000; // MYT = UTC+8
     const careDayKey = () =>
-      new Date(Date.now() + MYT_OFFSET_MS).toISOString().slice(0, 10);
+      new Date(now().getTime() + MYT_OFFSET_MS).toISOString().slice(0, 10);
 
     function loadStore(): Store {
       const today = careDayKey();
@@ -272,7 +273,7 @@ const c = getCareCopy(locale);
     type NoteTone = 'muted' | 'warn' | 'error';
     function updateNote(override?: string, tone: NoteTone = 'muted') {
       const note = document.querySelector<HTMLElement>('[data-rounds-note]');
-      if (!note) return;
+      if (!note || FROZEN_ON) return;
       const root = document.querySelector<HTMLElement>('[data-rounds]');
       const configured = Boolean(root?.dataset.supabaseUrl && root?.dataset.supabaseKey);
       note.textContent = '';
@@ -325,7 +326,7 @@ const c = getCareCopy(locale);
       // there's no shared list, so local ticking stays enabled.
       const root = document.querySelector<HTMLElement>('[data-rounds]');
       const configured = Boolean(root?.dataset.supabaseUrl && root?.dataset.supabaseKey);
-      const editable = !configured || hasStaffPin();
+      const editable = !FROZEN_ON && (!configured || hasStaffPin());
       items.forEach((btn) => {
         const checked = store.done.includes(btn.dataset.checkItem!);
         btn.disabled = !editable;

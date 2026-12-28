@@ -9,6 +9,7 @@
  * facts and emergency copy clear and unambiguous (jokes end where the vet
  * begins).
  */
+import { now } from '../lib/frozen';
 
 export interface CareItem {
   icon: string;
@@ -1788,7 +1789,7 @@ export const callVetIf: string[] = [
  * stays current on the visitor's device. The fraction is the progress through
  * the current month-of-age (7.7 = seven months and ~three weeks).
  */
-export function ageInMonths(from: Date = new Date()): number {
+export function ageInMonths(from: Date = now()): number {
   const birth = new Date(BIRTH_DATE);
   let whole =
     (from.getFullYear() - birth.getFullYear()) * 12 +
@@ -1804,7 +1805,7 @@ export function ageInMonths(from: Date = new Date()): number {
   return whole + Math.min(Math.max(frac, 0), 0.99);
 }
 
-export function ageLabel(from: Date = new Date()): string {
+export function ageLabel(from: Date = now()): string {
   const months = Math.round(ageInMonths(from) * 10) / 10;
   if (months < 12) {
     const label = Number.isInteger(months) ? String(months) : months.toFixed(1);

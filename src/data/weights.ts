@@ -9,14 +9,14 @@
  * "Run workflow" on the Deploy action).
  */
 import { weightHistory as seedHistory, type WeightEntry } from './picha';
-import { supabaseClient, fetchRest } from './supabase';
+import { hasLedgers, fetchRest } from './supabase';
 import { dateLabel } from '../lib/dates';
 
 async function load(): Promise<{
   history: WeightEntry[];
   source: 'supabase' | 'seed';
 }> {
-  if (!supabaseClient) {
+  if (!hasLedgers()) {
     console.warn('[weights] SUPABASE_URL/SUPABASE_ANON_KEY not set; using the seed ledger');
     return { history: seedHistory, source: 'seed' };
   }

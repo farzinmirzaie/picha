@@ -139,6 +139,7 @@ const appTitle =
 
     <script>
       import { inDaysLabel } from '../lib/dates';
+      import { now } from '../lib/frozen';
       import { t as tr } from '../i18n/ui';
       import { ageLabelI18n } from '../i18n/age'; // on every page, so not by way of content.ts
 
@@ -152,7 +153,7 @@ const appTitle =
         });
 
         // Relative day-count for date-anchored notes.
-        const today = new Date();
+        const today = now();
         today.setHours(0, 0, 0, 0);
         document.querySelectorAll<HTMLElement>('[data-until]').forEach((el) => {
           const raw = el.getAttribute('data-until');
@@ -210,7 +211,7 @@ const appTitle =
       // date, so every overdue / imminent item shows, stacked, not just one.
       const DUE_SOON_DAYS = 2; // within 2 days, or overdue (negative)
       const daysToDue = (iso: string) => {
-        const today = new Date();
+        const today = now();
         today.setHours(0, 0, 0, 0);
         return Math.round((new Date(iso).getTime() - today.getTime()) / 86_400_000);
       };

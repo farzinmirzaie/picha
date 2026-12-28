@@ -12,10 +12,10 @@
  * rebuilds the Health page re-applies the same override on the client.
  */
 import { recurringCare as seedCare, type RecurringItem } from './picha';
-import { supabaseClient, fetchRest } from './supabase';
+import { hasLedgers, fetchRest } from './supabase';
 
 async function loadOverrides(): Promise<Record<string, string>> {
-  if (!supabaseClient) {
+  if (!hasLedgers()) {
     console.warn('[care] SUPABASE_URL/SUPABASE_ANON_KEY not set; using seed dates');
     return {};
   }

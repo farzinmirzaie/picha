@@ -7,6 +7,7 @@ import PassportDialog from '../components/PassportDialog.astro';
 import ToolCard from '../components/ToolCard.astro';
 import SectionLabel from '../components/ui/SectionLabel.astro';
 import { getToolsCopy } from '../i18n/content';
+import { FROZEN_ON } from '../lib/frozen';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const locale = Astro.currentLocale ?? 'en';
@@ -25,7 +26,9 @@ const hrefs = [
   { icon: 'ph:graduation-cap', href: `${lb}/training/` },
   { icon: 'ph:cat', href: `${lb}/body-language/` },
 ];
-const inService = hrefs.map((h, i) => ({ ...h, ...c.cards[i] }));
+const inService = hrefs.map((h, i) => ({ ...h, ...c.cards[i] }))
+  // The staff room only signs devices in to edit; there is nothing to edit while frozen.
+  .filter((card) => !FROZEN_ON || card.icon !== 'ph:lock-key');
 ---
 
 <Layout title={c.metaTitle} description={c.metaDescription} current="tools">

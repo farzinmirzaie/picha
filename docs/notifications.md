@@ -1,5 +1,7 @@
 # Notifications (Web Push)
 
+> Stopped since 28 December 2026: the site is frozen, see `CLAUDE.md`, "Frozen".
+
 Background reminders that reach the phone **while the PWA is closed** (Android /
 Chrome mainly; installed iOS 16.4+). A closed app can't schedule its own alerts,
 so this uses **Web Push**: a device subscribes, and a scheduled sender pushes

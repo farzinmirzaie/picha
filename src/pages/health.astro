@@ -22,6 +22,7 @@ import {
 } from '../data/picha';
 import { currentWeight } from '../data/weights';
 import { supabaseClient } from '../data/supabase';
+import { now } from '../lib/frozen';
 import { dateLabel, shortLabel, inDaysLabel } from '../lib/dates';
 import { upcomingHealth, nextDueHealth, isHealthDueSoon, DUE_SOON_DAYS } from '../lib/health';
 import { getHealthCopy, getLabCopy, localizeHealthItem, ageLabelI18n, localizeName } from '../i18n/content';
@@ -36,7 +37,7 @@ const loc = <T extends { title: string; detail: string; everyLabel?: string; whe
 // "coming up" list (one-time + recurring, merged) comes from lib/health so the
 // page, the Nav badge and the app badge all agree. Build-time; countdown chips
 // and the progress bar update client-side.
-const today = new Date().toISOString().slice(0, 10);
+const today = now().toISOString().slice(0, 10);
 const done = healthTimeline
   .filter((e) => e.date && e.date <= today)
   .sort((a, b) => b.date!.localeCompare(a.date!))
@@ -201,7 +202,7 @@ const vetMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeU
                 <p class="mt-1 text-sm leading-relaxed text-ink-600 dark:text-ink-400">
                   {e.detail}
                 </p>
-                {e.quickDone && (
+                {e.quickDone && supabaseClient && (
                   <>
                     <button
                       type="button"
@@ -279,7 +280,7 @@ const vetMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeU
               <p class="mt-1 text-sm leading-relaxed text-ink-600 dark:text-ink-400">
                 {e.detail}
               </p>
-              {e.quickDone && (
+              {e.quickDone && supabaseClient && (
                 <>
                   <button
                     type="button"

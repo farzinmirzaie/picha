@@ -9,7 +9,7 @@
  * the fetch fails.
  */
 import { trainingCourses as seed, type TrainingCourse } from './picha';
-import { supabaseClient, fetchRest } from './supabase';
+import { hasLedgers, fetchRest } from './supabase';
 
 interface ProgressRow {
   slug: string;
@@ -21,7 +21,7 @@ async function load(): Promise<{
   courses: TrainingCourse[];
   source: 'supabase' | 'seed';
 }> {
-  if (!supabaseClient) {
+  if (!hasLedgers()) {
     console.warn('[training] Supabase env not set; using seed progress');
     return { courses: seed, source: 'seed' };
   }

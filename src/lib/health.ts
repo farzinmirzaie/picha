@@ -10,6 +10,7 @@
 import { healthTimeline } from '../data/picha';
 import { recurringCare } from '../data/care';
 import { addDays } from './dates';
+import { now } from './frozen';
 
 /** An item in "Coming up": a future one-time visit or a recurring due date. */
 export interface UpcomingEntry {
@@ -28,7 +29,7 @@ export interface UpcomingEntry {
 /** How near (in days) an item must be to raise the "due soon" alert + badges. */
 export const DUE_SOON_DAYS = 2;
 
-const buildToday = () => new Date().toISOString().slice(0, 10);
+const buildToday = () => now().toISOString().slice(0, 10);
 
 /** One-time future visits + recurring upkeep, merged and sorted by due date. */
 export function upcomingHealth(today: string = buildToday()): UpcomingEntry[] {

@@ -1,12 +1,13 @@
 import { ageInMonths, ageLabel } from '../data/picha';
 import { faDigits } from '../lib/dates';
+import { now } from '../lib/frozen';
 
 /**
  * Locale-aware age label ("~7.7 months old"). English delegates to picha.ts;
  * ms/zh are translated. Facts (the month maths) stay in picha.ts. Used at
  * build time and by the Layout [data-age] client script (reads html lang).
  */
-export function ageLabelI18n(locale?: string, from: Date = new Date()): string {
+export function ageLabelI18n(locale?: string, from: Date = now()): string {
   if (!locale || locale === 'en') return ageLabel(from);
   const months = Math.round(ageInMonths(from) * 10) / 10;
   const whole = Math.floor(months / 12);

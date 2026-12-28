@@ -15,6 +15,23 @@ calculator, etc.) — so the stack is chosen to not box us in.
 Live site: <https://farzinmirzaie.github.io/picha>
 Repo: <https://github.com/farzinmirzaie/picha> (public)
 
+## Frozen
+
+**Picha died on 27 December 2026.** At the owners' wish the site stands still as it was
+that day. Do not add to it, "improve" it or tidy it up unless they ask, and never write
+about her death in the playful voice.
+
+- `src/lib/frozen.ts`: `FROZEN_ON` is the one switch. `now()` returns that day (her age,
+  countdowns, the care list), so use it instead of `new Date()` for anything about her.
+- `src/data/frozen.json` holds every ledger as it was in Supabase (weights, measurements,
+  training, care, daily rounds). While frozen nothing is read from or written to Supabase,
+  so the site does not need it; entry forms and the Staff room card are hidden.
+- The nightly rebuild (deploy.yml) and the reminders (notify.yml) have no schedule any more.
+- The archive is the GitHub release `archive-2026-12-27` (site, data, source with history).
+- To undo: `FROZEN_ON = undefined` and restore the two schedules from git history.
+
+Everything below about live data and reminders describes how it worked before.
+
 ## Stack — and why
 
 | Choice | Why |

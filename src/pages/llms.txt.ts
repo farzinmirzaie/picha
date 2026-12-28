@@ -45,19 +45,20 @@ import { currentMeasurements, hasMeasurements } from '../data/measurements';
 import { measurementDims } from '../data/picha';
 import { getMeasureCopy } from '../i18n/content';
 import { addDays, inDaysLabel } from '../lib/dates';
+import { now } from '../lib/frozen';
 
 const SITE = 'https://farzinmirzaie.github.io/picha';
-const today = new Date().toISOString().slice(0, 10);
+const today = now().toISOString().slice(0, 10);
 
 const daysFromToday = (iso: string) =>
   Math.round((Date.parse(iso) - Date.parse(today)) / 86_400_000);
 
 const done = healthTimeline
-  .filter((e) => e.date && e.date < today)
+  .filter((e) => e.date && e.date <= today)
   .sort((a, b) => b.date!.localeCompare(a.date!));
 const upcoming = [
   ...healthTimeline
-    .filter((e) => e.date && e.date >= today)
+    .filter((e) => e.date && e.date > today)
     .map((e) => ({ ...e, title: e.where ? `${e.title} (${e.where})` : e.title })),
   ...recurringCare
     .filter((r) => r.lastDone || r.nextDue)
