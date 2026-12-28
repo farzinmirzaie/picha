@@ -27,7 +27,8 @@ about her death in the playful voice.
   training, care, daily rounds). While frozen nothing is read from or written to Supabase,
   so the site does not need it; entry forms and the Staff room card are hidden.
 - The nightly rebuild (deploy.yml) and the reminders (notify.yml) have no schedule any more.
-- The archive is the GitHub release `archive-2026-12-27` (site, data, source with history).
+- The frozen state is the release `v0.0.178` (source). The full archive, `Picha-archive.zip`
+  (built site, data, source with history), was given to the owners; it is not in this repo.
 - To undo: `FROZEN_ON = undefined` and restore the two schedules from git history.
 
 Everything below about live data and reminders describes how it worked before.
